@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.2.2] - 2026-12-07
+
+### Added
+
+- Honest task completion status in the UI.
+- Step-by-step stage progression and cited Gate evidence entry.
+- Demo reset no longer deletes real tasks.
+
 ## [0.2.1] - 2026-12-07
 
 ### Fixed
