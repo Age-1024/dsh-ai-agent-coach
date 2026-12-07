@@ -1,0 +1,85 @@
+{
+  "name": "dsh-ai-agent-coach",
+  "version": "0.1.0",
+  "description": "AI 教 AI 的 DSH 工程教练：把需求、功能、验证、技能、MCP、运维和部署上线变成可验收的教学任务。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "ai-agent",
+    "agent-coach",
+    "engineering",
+    "skills",
+    "mcp",
+    "devops"
+  ],
+  "homepage": "https://github.com/your-org/dsh-ai-agent-coach#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/dsh-ai-agent-coach.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/dsh-ai-agent-coach/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./package.json": "./package.json"
+  },
+  "icon": "assets/logo.svg",
+  "files": [
+    "lib",
+    "client",
+    "assets/logo.svg",
+    "skills",
+    "scripts",
+    "README.md",
+    "README.zh.md",
+    "LICENSE",
+    "cordis.patch.yml"
+  ],
+  "engines": {
+    "node": ">=22.0.0",
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.0-rc.2": "compatible",
+        "0.2.1-rc.3": "compatible",
+        "0.2.2-rc.1": "compatible"
+      }
+    },
+    "client": {
+      "platform": "web",
+      "inject": ["slots"]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh": ">=0.2.0-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.0-rc.1 <0.3.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm run smoke && node --check client/client.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "latest"
+  }
+}

@@ -1,0 +1,248 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-ai-agent-coach',
+  factory: (require) => {
+    const module = { exports: {} }
+    const React = require('react')
+    const { createElement: h, useEffect, useMemo, useState } = React
+
+    const NAME = 'dsh-ai-agent-coach'
+    const PANEL_ID = 'ai-agent-coach'
+    const STORAGE_KEY = 'dsh-ai-agent-coach.tasks.v1'
+    const CATEGORIES = [
+      { id: 'all', label: '全部', short: '全部' },
+      { id: 'requirements', label: '写需求', short: '需求' },
+      { id: 'feature', label: '写功能', short: '功能' },
+      { id: 'verification', label: '做验证', short: '验证' },
+      { id: 'skill', label: '写技能', short: '技能' },
+      { id: 'mcp', label: '使用 MCP', short: 'MCP' },
+      { id: 'operations', label: '运维演练', short: '运维' },
+      { id: 'deployment', label: '部署上线', short: '部署' },
+    ]
+    const MODES = [
+      { id: 'coach', label: '教练模式', hint: '每个阶段给提示' },
+      { id: 'autopilot', label: '自动模式', hint: '自动执行，最后评审' },
+      { id: 'exam', label: '考试模式', hint: '少提示，测独立能力' },
+    ]
+    const STAGE_MAP = {
+      requirements: ['目标澄清', '用户故事与规则', '验收标准', '边界场景', '独立评审'],
+      feature: ['仓库探索', '影响范围与计划', '实现功能', '补充测试', 'Diff 与回归评审'],
+      verification: ['建立判断标准', '正向验证', '负向与对抗验证', '可重复性检查', '验证报告'],
+      skill: ['识别触发条件', '提取前置条件', '编写步骤与禁区', '加入验证与回归', 'Skill 评审'],
+      mcp: ['确认工具目的', '理解 Schema 与权限', '预测调用', '执行与解读结果', '工具卡片复盘'],
+      operations: ['现状与风险盘点', 'Preflight 检查', '可观测性与故障演练', '恢复或回滚', '事故复盘'],
+      deployment: ['发布计划', '预发布验证', '灰度或分批发布', '上线观测', '回滚与复盘'],
+    }
+    const GATE_MAP = {
+      requirements: ['目标清楚', '验收可测试', '边界已覆盖', '独立评审'],
+      feature: ['上下文理解', '范围受控', '行为正确', '回归覆盖'],
+      verification: ['判断标准', '正向覆盖', '负向覆盖', '可复现'],
+      skill: ['触发条件', '步骤可复用', '安全边界', '回归就绪'],
+      mcp: ['工具目的', 'Schema 安全', '调用有据', '结果正确解读'],
+      operations: ['Preflight', '可观测', '故障演练', '恢复已证实'],
+      deployment: ['发布就绪', '预发布通过', '灰度观测', '回滚已证实'],
+    }
+    const ARTIFACT_MAP = {
+      requirements: ['requirements.md', 'user-stories.md', 'acceptance-tests.md'],
+      feature: ['implementation-plan.md', 'source-diff.md', 'test-plan.md'],
+      verification: ['verification-matrix.md', 'verification-report.md', 'failure-cases.md'],
+      skill: ['SKILL.md', 'skill-examples.md', 'skill-regression.md'],
+      mcp: ['mcp-tool-card.md', 'call-prediction.md', 'result-interpretation.md'],
+      operations: ['preflight-checklist.md', 'observability-plan.md', 'incident-report.md'],
+      deployment: ['deployment-plan.md', 'observability-plan.md', 'rollback-plan.md'],
+    }
+    const LABELS = Object.fromEntries(CATEGORIES.slice(1).map((item) => [item.id, item.label]))
+    const MODE_LABELS = Object.fromEntries(MODES.map((item) => [item.id, item.label]))
+
+    const CSS = `
+      .aac-root{--aac-bg:#0e1422;--aac-panel:#151d2e;--aac-panel-2:#1b2538;--aac-border:rgba(173,194,235,.16);--aac-border-strong:rgba(173,194,235,.3);--aac-text:#eef3ff;--aac-muted:#9aa9c4;--aac-faint:#71809b;--aac-brand:#79a9ff;--aac-brand-strong:#568eff;--aac-success:#51d39b;--aac-warning:#f3bf68;--aac-danger:#ff7f86;--aac-shadow:0 14px 44px rgba(0,0,0,.22);height:100%;min-height:0;background:var(--dsw-alias-bg-layer-1,var(--aac-bg));color:var(--dsw-alias-label-primary,var(--aac-text));font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow:auto}
+      @media (prefers-color-scheme:light){.aac-root{--aac-bg:#f5f7fb;--aac-panel:#fff;--aac-panel-2:#f2f5fb;--aac-border:rgba(35,53,86,.13);--aac-border-strong:rgba(35,53,86,.28);--aac-text:#17233a;--aac-muted:#60708a;--aac-faint:#8490a4;--aac-brand:#356ee8;--aac-brand-strong:#245bd4;--aac-shadow:0 12px 32px rgba(41,61,98,.12)}}
+      .aac-root *{box-sizing:border-box}.aac-shell{max-width:1240px;margin:0 auto;padding:28px clamp(18px,4vw,56px) 56px}.aac-header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:22px}.aac-kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--aac-brand);font-weight:700}.aac-title{font-size:26px;line-height:1.2;margin:6px 0 8px;font-weight:700;letter-spacing:-.03em}.aac-subtitle{max-width:680px;color:var(--aac-muted);margin:0;font-size:13px}.aac-header-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.aac-btn{appearance:none;border:1px solid var(--aac-border);background:transparent;color:var(--aac-text);border-radius:9px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer;transition:.16s ease}.aac-btn:hover{border-color:var(--aac-border-strong);background:var(--aac-panel-2)}.aac-btn:focus-visible,.aac-tab:focus-visible,.aac-input:focus-visible,.aac-select:focus-visible,.aac-textarea:focus-visible{outline:2px solid var(--aac-brand);outline-offset:2px}.aac-btn-primary{border-color:transparent;background:var(--aac-brand-strong);color:#fff;font-weight:600}.aac-btn-primary:hover{background:var(--aac-brand)}.aac-btn-danger{color:var(--aac-danger)}.aac-tabs{display:flex;gap:5px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--aac-border);margin-bottom:20px}.aac-tab{border:0;background:transparent;color:var(--aac-muted);border-radius:8px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer}.aac-tab:hover{background:var(--aac-panel-2);color:var(--aac-text)}.aac-tab[data-active=true]{background:color-mix(in srgb,var(--aac-brand) 16%,transparent);color:var(--aac-text);font-weight:600}.aac-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:18px;align-items:start}.aac-card{border:1px solid var(--aac-border);border-radius:14px;background:var(--aac-panel);box-shadow:var(--aac-shadow)}.aac-card-pad{padding:18px}.aac-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.aac-section-title{font-size:15px;font-weight:650;margin:0}.aac-section-meta{font-size:11px;color:var(--aac-muted)}.aac-task-list{display:flex;flex-direction:column;gap:10px}.aac-task{width:100%;text-align:left;border:1px solid var(--aac-border);border-radius:11px;background:var(--aac-panel-2);color:var(--aac-text);padding:13px;cursor:pointer;transition:.16s ease}.aac-task:hover,.aac-task[data-active=true]{border-color:var(--aac-brand);box-shadow:0 0 0 1px color-mix(in srgb,var(--aac-brand) 30%,transparent)}.aac-task-top{display:flex;align-items:center;gap:10px}.aac-task-title{font-weight:600;min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aac-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 7px;font-size:10px;line-height:1.2;background:color-mix(in srgb,var(--aac-brand) 14%,transparent);color:var(--aac-brand);white-space:nowrap}.aac-pill[data-kind=success]{background:color-mix(in srgb,var(--aac-success) 14%,transparent);color:var(--aac-success)}.aac-task-summary{display:flex;gap:12px;color:var(--aac-muted);font-size:11px;margin-top:8px}.aac-progress{height:5px;background:color-mix(in srgb,var(--aac-text) 10%,transparent);border-radius:99px;overflow:hidden;margin-top:12px}.aac-progress>span{display:block;height:100%;background:linear-gradient(90deg,var(--aac-brand),var(--aac-success));border-radius:99px}.aac-empty{padding:28px 18px;text-align:center;color:var(--aac-muted);border:1px dashed var(--aac-border-strong);border-radius:11px}.aac-empty strong{display:block;color:var(--aac-text);margin-bottom:6px}.aac-detail{position:sticky;top:18px}.aac-detail-intro{color:var(--aac-muted);margin:0 0 16px}.aac-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.aac-stat{border:1px solid var(--aac-border);border-radius:10px;padding:10px;background:var(--aac-panel-2)}.aac-stat-label{color:var(--aac-faint);font-size:10px}.aac-stat-value{font-size:18px;font-weight:700;margin-top:2px}.aac-stage-list,.aac-gate-list{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none}.aac-stage,.aac-gate{display:flex;align-items:center;gap:9px;padding:8px 9px;border:1px solid var(--aac-border);border-radius:8px;background:var(--aac-panel-2);font-size:12px}.aac-stage-index{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--aac-brand) 18%,transparent);color:var(--aac-brand);font-size:10px;font-weight:700;flex:none}.aac-stage[data-done=true] .aac-stage-index{background:color-mix(in srgb,var(--aac-success) 18%,transparent);color:var(--aac-success)}.aac-stage-label,.aac-gate-label{flex:1;min-width:0}.aac-status{font-size:10px;color:var(--aac-muted)}.aac-status[data-state=pass]{color:var(--aac-success)}.aac-status[data-state=fail]{color:var(--aac-danger)}.aac-status[data-state=blocked]{color:var(--aac-warning)}.aac-detail-block{margin-top:18px}.aac-detail-block h3{font-size:12px;margin:0 0 9px}.aac-artifacts{display:flex;gap:6px;flex-wrap:wrap}.aac-artifact{font:inherit;font-size:10px;color:var(--aac-muted);border:1px solid var(--aac-border);background:transparent;border-radius:6px;padding:4px 7px}.aac-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:18px}.aac-form{display:flex;flex-direction:column;gap:12px}.aac-field{display:flex;flex-direction:column;gap:6px}.aac-label{font-size:11px;color:var(--aac-muted);font-weight:600}.aac-input,.aac-select,.aac-textarea{width:100%;border:1px solid var(--aac-border);background:var(--aac-panel-2);color:var(--aac-text);border-radius:8px;padding:9px 10px;font:inherit;font-size:12px}.aac-textarea{min-height:88px;resize:vertical}.aac-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.aac-mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.aac-mode{border:1px solid var(--aac-border);border-radius:8px;background:var(--aac-panel-2);color:var(--aac-muted);padding:8px;text-align:left;cursor:pointer;font:inherit}.aac-mode[data-active=true]{border-color:var(--aac-brand);color:var(--aac-text);background:color-mix(in srgb,var(--aac-brand) 12%,transparent)}.aac-mode strong{display:block;font-size:11px}.aac-mode small{display:block;font-size:10px;margin-top:2px;color:var(--aac-faint)}.aac-form-foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:2px}.aac-note{padding:9px 10px;border-radius:8px;background:color-mix(in srgb,var(--aac-warning) 10%,transparent);color:var(--aac-warning);font-size:11px}.aac-json{max-height:160px;overflow:auto;white-space:pre-wrap;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--aac-muted);border:1px solid var(--aac-border);border-radius:8px;background:var(--aac-bg);padding:10px}.aac-toast{position:fixed;right:20px;bottom:20px;z-index:20;padding:9px 12px;border-radius:9px;background:var(--aac-text);color:var(--aac-bg);font-size:12px;box-shadow:var(--aac-shadow)}
+      @media (max-width:860px){.aac-layout{grid-template-columns:1fr}.aac-detail{position:static}.aac-header{flex-direction:column}.aac-header-actions{justify-content:flex-start}}@media (max-width:520px){.aac-shell{padding:20px 14px 38px}.aac-title{font-size:22px}.aac-form-row{grid-template-columns:1fr}.aac-mode-grid{grid-template-columns:1fr}.aac-detail-grid{grid-template-columns:1fr 1fr}}
+    `
+
+    const safeParse = (value) => {
+      try { return JSON.parse(value) } catch { return null }
+    }
+    const readTasks = () => {
+      if (typeof localStorage === 'undefined') return []
+      const value = safeParse(localStorage.getItem(STORAGE_KEY) || '')
+      return Array.isArray(value) ? value : []
+    }
+    const writeTasks = (tasks) => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)) } catch { /* storage is optional */ }
+    }
+    const demoTask = () => ({
+      id: 'demo-ai-coach',
+      goal: '为 DSH 插件增加 AI 教 AI 的任务教练',
+      category: 'feature',
+      mode: 'coach',
+      createdAt: new Date().toISOString(),
+      stages: STAGE_MAP.feature.map((title, index) => ({ title, status: index < 2 ? 'done' : index === 2 ? 'ready' : 'pending' })),
+      gates: GATE_MAP.feature.map((title, index) => ({ title, status: index === 0 ? 'pass' : index === 1 ? 'pass' : 'pending' })),
+      acceptance: ['支持七类 AI 工程教学任务', '任务有阶段、Gate 和证据记录', '成功经验可导出为 Skill'],
+      allowedPaths: ['plugins/ai-agent-coach/**'],
+      artifacts: ARTIFACT_MAP.feature,
+      contract: '这是一个演示任务。点击“新建教学任务”创建你的第一个任务。',
+    })
+    const createTask = ({ goal, category, mode, acceptance, allowedPaths }) => ({
+      id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      goal: goal.trim(), category, mode, createdAt: new Date().toISOString(),
+      stages: STAGE_MAP[category].map((title, index) => ({ title, status: index === 0 ? 'ready' : 'pending' })),
+      gates: GATE_MAP[category].map((title) => ({ title, status: 'pending' })),
+      acceptance: acceptance.split('\n').map((line) => line.trim()).filter(Boolean),
+      allowedPaths: allowedPaths.split('\n').map((line) => line.trim()).filter(Boolean),
+      artifacts: ARTIFACT_MAP[category],
+      contract: '',
+    })
+    const progressOf = (task) => {
+      const done = (task?.stages || []).filter((item) => item.status === 'done').length
+      return task?.stages?.length ? Math.round((done / task.stages.length) * 100) : 0
+    }
+    const scoreOf = (task) => {
+      const passed = (task?.gates || []).filter((item) => item.status === 'pass').length
+      return task?.gates?.length ? Math.round((passed / task.gates.length) * 100) : 0
+    }
+    const copyText = async (value) => {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value)
+        return true
+      }
+      return false
+    }
+    const contractMarkdown = (task) => {
+      const stages = (task.stages || []).map((item, index) => `${index + 1}. ${item.title}`).join('\n')
+      const gates = (task.gates || []).map((item) => `- [${item.status === 'pass' ? 'x' : ' '}] ${item.title}`).join('\n')
+      return `# ${LABELS[task.category]}：${task.goal}\n\n- 模式：${MODE_LABELS[task.mode]}\n- 范围：${task.allowedPaths?.join('、') || '待声明'}\n\n## 阶段\n${stages}\n\n## Gate\n${gates}\n\n## 验收标准\n${(task.acceptance || []).map((item) => `- [ ] ${item}`).join('\n') || '- [ ] 由任务启动前补充'}\n\n## 交付物\n${(task.artifacts || []).map((item) => `- ${item}`).join('\n')}`
+    }
+    const skillMarkdown = (task) => `---\nname: ${task.category}-task-coach\ndescription: 由 AI 工程教练沉淀的可复用任务流程。\n---\n\n# ${task.goal}\n\n## 适用场景\n当需要完成“${LABELS[task.category]}”类任务时使用。\n\n## 操作步骤\n${(task.stages || []).map((item, index) => `${index + 1}. ${item.title}`).join('\n')}\n\n## 必须验收\n${(task.gates || []).map((item) => `- ${item.title}`).join('\n')}\n\n## 安全边界\n- 不把自报完成当成验收证据。\n- 涉及生产操作时先 dry-run、预发布和回滚演练。\n`
+
+    function Icon({ children }) { return h('span', { className: 'aac-icon', 'aria-hidden': 'true' }, children) }
+    function TaskCard({ task, active, onClick }) {
+      const progress = progressOf(task)
+      const score = scoreOf(task)
+      return h('button', { className: 'aac-task', 'data-active': active, onClick, type: 'button', 'aria-label': `查看任务：${task.goal}` },
+        h('div', { className: 'aac-task-top' }, h('span', { className: 'aac-task-title' }, task.goal), h('span', { className: 'aac-pill' }, LABELS[task.category])),
+        h('div', { className: 'aac-task-summary' }, h('span', null, MODE_LABELS[task.mode]), h('span', null, `阶段 ${progress}%`), h('span', null, `Gate ${score}%`)),
+        h('div', { className: 'aac-progress', 'aria-label': `阶段完成度 ${progress}%` }, h('span', { style: { width: `${progress}%` } }))
+      )
+    }
+    function Detail({ task, onCopy, onReset }) {
+      if (!task) return h('div', { className: 'aac-card aac-card-pad aac-empty' }, h('strong', null, '选择一个任务开始'), '创建任务后，这里会显示教学契约、Gate 和可复用 Skill。')
+      const score = scoreOf(task)
+      const stageProgress = progressOf(task)
+      return h('div', { className: 'aac-card aac-card-pad aac-detail' },
+        h('div', { className: 'aac-section-head' }, h('h2', { className: 'aac-section-title' }, '任务契约'), h('span', { className: 'aac-pill', 'data-kind': score === 100 ? 'success' : undefined }, `${score}% Gate`)),
+        h('p', { className: 'aac-detail-intro' }, task.goal),
+        h('div', { className: 'aac-detail-grid' }, h('div', { className: 'aac-stat' }, h('div', { className: 'aac-stat-label' }, '任务类型'), h('div', { className: 'aac-stat-value' }, LABELS[task.category])), h('div', { className: 'aac-stat' }, h('div', { className: 'aac-stat-label' }, '执行模式'), h('div', { className: 'aac-stat-value' }, MODE_LABELS[task.mode])), h('div', { className: 'aac-stat' }, h('div', { className: 'aac-stat-label' }, '阶段进度'), h('div', { className: 'aac-stat-value' }, `${stageProgress}%`)), h('div', { className: 'aac-stat' }, h('div', { className: 'aac-stat-label' }, '独立验收'), h('div', { className: 'aac-stat-value' }, `${score}%`))),
+        h('div', { className: 'aac-detail-block' }, h('h3', null, '教学阶段'), h('ul', { className: 'aac-stage-list' }, task.stages.map((stage, index) => h('li', { className: 'aac-stage', 'data-done': stage.status === 'done', key: `${task.id}-stage-${index}` }, h('span', { className: 'aac-stage-index' }, index + 1), h('span', { className: 'aac-stage-label' }, stage.title), h('span', { className: 'aac-status', 'data-state': stage.status }, stage.status === 'done' ? '已完成' : stage.status === 'ready' ? '进行中' : '待开始'))))),
+        h('div', { className: 'aac-detail-block' }, h('h3', null, '独立 Gate'), h('ul', { className: 'aac-gate-list' }, task.gates.map((gate, index) => h('li', { className: 'aac-gate', key: `${task.id}-gate-${index}` }, h('span', { className: 'aac-stage-index' }, gate.status === 'pass' ? '✓' : index + 1), h('span', { className: 'aac-gate-label' }, gate.title), h('span', { className: 'aac-status', 'data-state': gate.status }, gate.status === 'pass' ? '通过' : gate.status === 'fail' ? '失败' : '待验收'))))),
+        h('div', { className: 'aac-detail-block' }, h('h3', null, '建议交付物'), h('div', { className: 'aac-artifacts' }, task.artifacts.map((artifact) => h('span', { className: 'aac-artifact', key: artifact }, artifact)))),
+        h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => onCopy(contractMarkdown(task)) }, h(Icon, null, '↗'), '复制任务契约'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(skillMarkdown(task)) }, '复制 Skill'), h('button', { className: 'aac-btn aac-btn-danger', type: 'button', onClick: onReset }, '重置演示任务'))
+      )
+    }
+    function NewTaskForm({ onCreated, onCancel }) {
+      const [goal, setGoal] = useState('')
+      const [category, setCategory] = useState('feature')
+      const [mode, setMode] = useState('coach')
+      const [acceptance, setAcceptance] = useState('目标行为可被独立验证\n关键失败场景有对应证据')
+      const [allowedPaths, setAllowedPaths] = useState('')
+      const submit = (event) => {
+        event.preventDefault()
+        if (!goal.trim()) return
+        onCreated(createTask({ goal, category, mode, acceptance, allowedPaths }))
+      }
+      return h('div', { className: 'aac-card aac-card-pad' },
+        h('div', { className: 'aac-section-head' },
+          h('h2', { className: 'aac-section-title' }, '新建教学任务'),
+          h('span', { className: 'aac-section-meta' }, '先定义契约，再让 AI 执行')
+        ),
+        h('form', { className: 'aac-form', onSubmit: submit },
+          h('label', { className: 'aac-field' },
+            h('span', { className: 'aac-label' }, '目标'),
+            h('textarea', { className: 'aac-textarea', value: goal, onChange: (event) => setGoal(event.target.value), placeholder: '例如：给现有 Node 服务增加带鉴权的 /reports API', required: true })
+          ),
+          h('div', { className: 'aac-form-row' },
+            h('label', { className: 'aac-field' },
+              h('span', { className: 'aac-label' }, '教学类别'),
+              h('select', { className: 'aac-select', value: category, onChange: (event) => setCategory(event.target.value) }, CATEGORIES.slice(1).map((item) => h('option', { value: item.id, key: item.id }, item.label)))
+            ),
+            h('div', { className: 'aac-field' },
+              h('span', { className: 'aac-label' }, '执行模式'),
+              h('div', { className: 'aac-mode-grid' }, MODES.map((item) => h('button', { className: 'aac-mode', 'data-active': mode === item.id, type: 'button', onClick: () => setMode(item.id), key: item.id }, h('strong', null, item.label), h('small', null, item.hint))))
+            )
+          ),
+          h('label', { className: 'aac-field' },
+            h('span', { className: 'aac-label' }, '验收标准（每行一条）'),
+            h('textarea', { className: 'aac-textarea', value: acceptance, onChange: (event) => setAcceptance(event.target.value) })
+          ),
+          h('label', { className: 'aac-field' },
+            h('span', { className: 'aac-label' }, '允许路径（每行一条，可选）'),
+            h('textarea', { className: 'aac-textarea', value: allowedPaths, onChange: (event) => setAllowedPaths(event.target.value), placeholder: '例如：src/routes/**\ntests/**' })
+          ),
+          h('div', { className: 'aac-note' }, '安全提醒：本插件只生成任务契约和验收记录，不会替你修改文件、执行命令或部署。'),
+          h('div', { className: 'aac-form-foot' },
+            h('button', { className: 'aac-btn', type: 'button', onClick: onCancel }, '取消'),
+            h('button', { className: 'aac-btn aac-btn-primary', type: 'submit' }, '创建任务')
+          )
+        )
+      )
+    }
+    function App() {
+      const [tasks, setTasks] = useState(() => { const stored = readTasks(); return stored.length ? stored : [demoTask()] })
+      const [filter, setFilter] = useState('all')
+      const [selectedId, setSelectedId] = useState(() => readTasks()[0]?.id || 'demo-ai-coach')
+      const [creating, setCreating] = useState(false)
+      const [toast, setToast] = useState('')
+      useEffect(() => { if (readTasks().length) writeTasks(tasks) }, [tasks])
+      useEffect(() => { if (!selectedId || !tasks.some((task) => task.id === selectedId)) setSelectedId(tasks[0]?.id) }, [tasks, selectedId])
+      const visible = useMemo(() => filter === 'all' ? tasks : tasks.filter((task) => task.category === filter), [tasks, filter])
+      const selected = tasks.find((task) => task.id === selectedId) || visible[0]
+      const notify = (message) => { setToast(message); setTimeout(() => setToast(''), 1900) }
+      const addTask = (task) => { const next = [task, ...tasks.filter((item) => item.id !== 'demo-ai-coach')]; setTasks(next); writeTasks(next); setSelectedId(task.id); setCreating(false); notify('教学任务已创建') }
+      const resetDemo = () => { setTasks([demoTask()]); setSelectedId('demo-ai-coach'); try { localStorage.removeItem(STORAGE_KEY) } catch {} notify('已重置演示任务') }
+      const header = h('header', { className: 'aac-header' },
+        h('div', null,
+          h('div', { className: 'aac-kicker' }, 'AI ENGINEERING COACH'),
+          h('h1', { className: 'aac-title' }, 'AI 教 AI 工程教练'),
+          h('p', { className: 'aac-subtitle' }, '把需求、功能、验证、技能、MCP、运维和部署上线，变成有阶段、有证据、能复盘的工程教学任务。')
+        ),
+        h('div', { className: 'aac-header-actions' },
+          h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => setCreating(true) }, '+ 新建教学任务'),
+          h('button', { className: 'aac-btn', type: 'button', onClick: resetDemo }, '重置演示')
+        )
+      )
+      const tabs = h('nav', { className: 'aac-tabs', 'aria-label': '教学类别' }, CATEGORIES.map((item) => h('button', { className: 'aac-tab', 'data-active': filter === item.id, type: 'button', onClick: () => setFilter(item.id), key: item.id }, item.label)))
+      const content = creating
+        ? h(NewTaskForm, { onCreated: addTask, onCancel: () => setCreating(false) })
+        : h('div', { className: 'aac-layout' },
+            h('section', { className: 'aac-card aac-card-pad', 'aria-label': '任务列表' },
+              h('div', { className: 'aac-section-head' }, h('h2', { className: 'aac-section-title' }, '我的教学任务'), h('span', { className: 'aac-section-meta' }, `${visible.length} 个任务`)),
+              visible.length
+                ? h('div', { className: 'aac-task-list' }, visible.map((task) => h(TaskCard, { task, active: selected?.id === task.id, onClick: () => setSelectedId(task.id), key: task.id })))
+                : h('div', { className: 'aac-empty' }, h('strong', null, '这个类别还没有任务'), '点击右上角创建一个教学任务。')
+            ),
+            h('section', { 'aria-label': '任务详情' }, h(Detail, { task: selected, onCopy: async (value) => notify((await copyText(value)) ? '已复制到剪贴板' : '当前环境不支持剪贴板'), onReset: resetDemo }))
+          )
+      return h('div', { className: 'aac-root' }, h('div', { className: 'aac-shell' }, header, tabs, content), toast ? h('div', { className: 'aac-toast', role: 'status' }, toast) : null)
+    }
+    let cssInjected = false
+    function injectCss() {
+      if (cssInjected || typeof document === 'undefined') return
+      const style = document.createElement('style')
+      style.setAttribute('data-dsh-ai-agent-coach', '')
+      style.textContent = CSS
+      document.head.appendChild(style)
+      cssInjected = true
+    }
+    const name = NAME
+    const inject = ['slots']
+    function apply(ctx) {
+      injectCss()
+      if (!ctx?.slots?.inject || !ctx?.slots?.register) return
+      ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(App, {})))
+      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: 'AI 教练' }, () => h('span', { className: 'aac-panel-mark', 'aria-hidden': 'true' }, '◈')))
+    }
+    module.exports = { name, inject, apply }
+    return module.exports
+  }
+})

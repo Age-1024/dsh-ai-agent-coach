@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">AI Agent Coach</title>
+  <desc id="desc">A blue coaching mark with two linked speech bubbles.</desc>
+  <defs>
+    <linearGradient id="g" x1="24" y1="20" x2="232" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6ea8ff"/>
+      <stop offset="1" stop-color="#8b6dff"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="#111827"/>
+  <path d="M58 74c0-16 13-29 29-29h64c16 0 29 13 29 29v37c0 16-13 29-29 29H111l-30 25v-25h-2c-12-2-21-12-21-24V74Z" fill="url(#g)"/>
+  <path d="M104 130c0-16 13-29 29-29h64c16 0 29 13 29 29v37c0 16-13 29-29 29h-2v25l-30-25h-32c-16 0-29-13-29-29v-37Z" fill="#202b45" stroke="#91b8ff" stroke-width="7"/>
+  <path d="M92 83v20m20-20v20m20-20v20" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+  <path d="M151 145h29m-29 20h17" stroke="#91b8ff" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="202" cy="58" r="12" fill="#f6c453"/>
+</svg>

@@ -1,0 +1,5 @@
+# dsh-ai-agent-coach bundle patch.
+# The DSH plugin manager applies this layer when the package is installed.
+- insert:
+    - id: ai-agent-coach
+      name: dsh-ai-agent-coach
