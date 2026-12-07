@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.4.0] - 2026-12-07
+
+### Added
+
+- Session-scoped DSH conversation composer bridge.
+- Coach/learner/reviewer/arena prompt buttons can submit directly into the active conversation.
+- Prompts queue when the composer is not mounted and flush when the conversation opens.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

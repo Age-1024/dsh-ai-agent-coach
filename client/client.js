@@ -56,6 +56,11 @@ window.__ModuleLoader__.load({
     }
     const LABELS = Object.fromEntries(CATEGORIES.slice(1).map((item) => [item.id, item.label]))
     const MODE_LABELS = Object.fromEntries(MODES.map((item) => [item.id, item.label]))
+    // The current DSH conversation composer is session-scoped. The dock bridge is
+    // mounted by the same client bundle and lets the top-level Coach panel send a
+    // prompt into whichever conversation is currently open.
+    const composerBridge = { current: null, pending: null }
+    let layoutBridge = null
 
     const CSS = `
       .aac-root{--aac-bg:#0e1422;--aac-panel:#151d2e;--aac-panel-2:#1b2538;--aac-border:rgba(173,194,235,.16);--aac-border-strong:rgba(173,194,235,.3);--aac-text:#eef3ff;--aac-muted:#9aa9c4;--aac-faint:#71809b;--aac-brand:#79a9ff;--aac-brand-strong:#568eff;--aac-success:#51d39b;--aac-warning:#f3bf68;--aac-danger:#ff7f86;--aac-shadow:0 14px 44px rgba(0,0,0,.22);height:100%;min-height:0;background:var(--dsw-alias-bg-layer-1,var(--aac-bg));color:var(--dsw-alias-label-primary,var(--aac-text));font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow:auto}
@@ -144,7 +149,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aac-progress', 'aria-label': `阶段完成度 ${progress}%` }, h('span', { style: { width: `${progress}%` } }))
       )
     }
-    function Detail({ task, onCopy, onReset, onUpdate }) {
+    function Detail({ task, onCopy, onReset, onUpdate, onSend }) {
       const [evidenceGate, setEvidenceGate] = useState('')
       const [evidenceRef, setEvidenceRef] = useState('')
       const [evidenceNote, setEvidenceNote] = useState('')
@@ -172,7 +177,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aac-detail-block' }, h('h3', null, '建议交付物'), h('div', { className: 'aac-artifacts' }, task.artifacts.map((artifact) => h('span', { className: 'aac-artifact', key: artifact }, artifact)))),
         h('div', { className: 'aac-detail-block' }, h('h3', null, '推进任务'), h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn aac-btn-primary', type: 'button', disabled: currentStage < 0, onClick: advanceStage }, currentStage < 0 ? '阶段已全部完成' : `完成当前阶段：${task.stages[currentStage].title}`))),
         h('form', { className: 'aac-evidence-form', onSubmit: submitEvidence }, h('h3', null, '提交 Gate 证据'), h('select', { className: 'aac-select', value: evidenceGate, onChange: (event) => setEvidenceGate(event.target.value) }, h('option', { value: '' }, '选择待验收 Gate'), task.gates.map((gate, index) => h('option', { value: index, key: `${task.id}-evidence-${index}`, disabled: gate.status === 'pass' }, `${gate.title}${gate.status === 'pass' ? '（已提交）' : ''}`))), h('input', { className: 'aac-input', value: evidenceRef, onChange: (event) => setEvidenceRef(event.target.value), placeholder: '证据引用，例如 test://run/123 或 review://diff/abc' }), h('textarea', { className: 'aac-textarea', value: evidenceNote, onChange: (event) => setEvidenceNote(event.target.value), placeholder: '说明评审者实际核对了什么' }), h('button', { className: 'aac-btn aac-btn-primary', type: 'submit' }, '提交证据并通过 Gate')),
-        h('div', { className: 'aac-detail-block' }, h('h3', null, '马上开始'), h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => onCopy(promptPack(task).learner) }, '复制学员提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(promptPack(task).coach) }, '复制教练提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(promptPack(task).reviewer) }, '复制评审提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(promptPack(task).arena) }, '复制竞技场提示'))),
+        h('div', { className: 'aac-detail-block' }, h('h3', null, '马上开始'), h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => onSend(promptPack(task).learner, '学员提示') }, '发送学员提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onSend(promptPack(task).coach, '教练提示') }, '发送教练提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onSend(promptPack(task).reviewer, '评审提示') }, '发送评审提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onSend(promptPack(task).arena, '竞技场提示') }, '发送竞技场提示'))),
         h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(contractMarkdown(task)) }, h(Icon, null, '↗'), '复制任务契约'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(skillMarkdown(task)) }, '复制 Skill'), h('button', { className: 'aac-btn aac-btn-danger', type: 'button', onClick: onReset }, '清理演示任务'))
       )
     }
@@ -239,6 +244,30 @@ window.__ModuleLoader__.load({
         return task
       })
     }
+    function CoachComposerDock({ input, inputActions }) {
+      useEffect(() => {
+        composerBridge.current = inputActions
+        if (composerBridge.pending && inputActions?.setDraft && inputActions?.submit) {
+          const pending = composerBridge.pending
+          composerBridge.pending = null
+          inputActions.setDraft(pending)
+          inputActions.submit()
+        }
+        return () => { if (composerBridge.current === inputActions) composerBridge.current = null }
+      }, [inputActions])
+      return null
+    }
+    function sendToCurrentConversation(prompt) {
+      const actions = composerBridge.current
+      if (!actions || typeof actions.setDraft !== 'function' || typeof actions.submit !== 'function') {
+        composerBridge.pending = prompt
+        layoutBridge?.selectPanel?.('conversation')
+        return false
+      }
+      actions.setDraft(prompt)
+      actions.submit()
+      return true
+    }
     function App() {
       const [tasks, setTasks] = useState(() => { const stored = readTasks(); return stored.length ? stored : [demoTask()] })
       const [filter, setFilter] = useState('all')
@@ -279,7 +308,7 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'aac-task-list' }, visible.map((task) => h(TaskCard, { task, active: selected?.id === task.id, onClick: () => setSelectedId(task.id), key: task.id })))
                 : h('div', { className: 'aac-empty' }, h('strong', null, '这个类别还没有任务'), '点击右上角创建一个教学任务。')
             ),
-            h('section', { 'aria-label': '任务详情' }, h(Detail, { task: selected, onCopy: async (value) => notify((await copyText(value)) ? '已复制到剪贴板' : '当前环境不支持剪贴板'), onReset: resetDemo, onUpdate: updateTask }))
+            h('section', { 'aria-label': '任务详情' }, h(Detail, { task: selected, onCopy: async (value) => notify((await copyText(value)) ? '已复制到剪贴板' : '当前环境不支持剪贴板'), onSend: (value, label) => notify(sendToCurrentConversation(value) ? `${label}已发送到当前对话` : '当前没有可用的对话输入框：已复制提示，请打开一个会话后重试'), onReset: resetDemo, onUpdate: updateTask }))
           )
       return h('div', { className: 'aac-root' },
         h('div', { className: 'aac-shell' },
@@ -290,6 +319,9 @@ window.__ModuleLoader__.load({
         ),
         toast ? h('div', { className: 'aac-toast', role: 'status' }, toast) : null
       )
+    }
+    function SessionDock(props) {
+      return h(CoachComposerDock, { input: props.input, inputActions: props.inputActions })
     }
     let cssInjected = false
     function injectCss() {
@@ -303,9 +335,11 @@ window.__ModuleLoader__.load({
     const name = NAME
     const inject = ['slots']
     function apply(ctx) {
+      layoutBridge = ctx?.get?.('layout') || null
       injectCss()
       if (!ctx?.slots?.inject || !ctx?.slots?.register) return
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(App, {})))
+      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'ai-agent-coach-composer-bridge', order: 90, label: 'AI 教练' }, (props = {}) => h(SessionDock, props)))
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: 'AI 教练' }, (owner = {}) => h('span', { className: 'aac-panel-mark', 'aria-hidden': 'true', style: { display: 'inline-flex', width: `${owner.size || 18}px`, height: `${owner.size || 18}px`, alignItems: 'center', justifyContent: 'center', borderRadius: '6px', background: 'linear-gradient(135deg,#79a9ff,#7d68ff)', color: '#fff', fontSize: `${Math.max(11, Math.round((owner.size || 18) * .65))}px`, fontWeight: 800, boxShadow: '0 3px 12px rgba(86,142,255,.34)' } }, '✦')))
     }
     module.exports = { name, inject, apply }
