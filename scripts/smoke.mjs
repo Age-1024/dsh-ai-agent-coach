@@ -9,7 +9,7 @@ assert.equal(pkg.name, 'dsh-ai-agent-coach')
 assert.equal(pkg.version, '0.1.0')
 assert.equal(pkg.main, 'lib/index.js')
 assert.equal(pkg.dsh.client.platform, 'web')
-assert.deepEqual(pkg.dsh.client.inject, ['slots'])
+assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-slots'])
 assert.equal(pkg.dsh.compatibility.dshReleases['0.2.2-rc.1'], 'compatible')
 
 const host = await import(pathToFileURL(join(root, 'lib/index.js')))

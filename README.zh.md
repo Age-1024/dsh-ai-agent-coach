@@ -58,7 +58,7 @@ dsh plugin --profile web add dsh-ai-agent-coach
 npm install dsh-ai-agent-coach
 ```
 
-安装后重启 DSH（如果当前 profile 未启用 live patch reload），在侧栏打开 **AI 教练**。
+安装后重启 DSH（如果当前 profile 未启用 live patch reload），侧栏会出现一级入口 **AI 教练**；点击后进入完整的 AI 教学与进化竞技场工作台。
 
 ## AI 使用示例
 

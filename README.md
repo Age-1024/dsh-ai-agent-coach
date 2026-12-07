@@ -50,7 +50,7 @@ Or install it into a DSH profile with npm:
 npm install dsh-ai-agent-coach
 ```
 
-Open **AI Coach** from the sidebar after installation.
+After installation, **AI Coach** appears as a first-class DSH sidebar entry. Open it to access the full coaching workspace and evolution arena.
 
 ## Tool example
 
