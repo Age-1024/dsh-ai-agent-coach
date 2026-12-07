@@ -16,10 +16,10 @@
   "homepage": "https://github.com/ex-tangqk2/dsh-ai-agent-coach#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/your-org/dsh-ai-agent-coach.git"
+    "url": "git+https://github.com/ex-tangqk2/dsh-ai-agent-coach.git"
   },
   "bugs": {
-    "url": "https://github.com/your-org/dsh-ai-agent-coach/issues"
+    "url": "https://github.com/ex-tangqk2/dsh-ai-agent-coach/issues"
   },
   "license": "MIT",
   "type": "module",
