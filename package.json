@@ -13,13 +13,13 @@
     "mcp",
     "devops"
   ],
-  "homepage": "https://github.com/ex-tangqk2/dsh-ai-agent-coach#readme",
+  "homepage": "https://github.com/Age-1024/dsh-ai-agent-coach#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ex-tangqk2/dsh-ai-agent-coach.git"
+    "url": "git+https://github.com/Age-1024/dsh-ai-agent-coach.git"
   },
   "bugs": {
-    "url": "https://github.com/ex-tangqk2/dsh-ai-agent-coach/issues"
+    "url": "https://github.com/Age-1024/dsh-ai-agent-coach/issues"
   },
   "license": "MIT",
   "type": "module",
