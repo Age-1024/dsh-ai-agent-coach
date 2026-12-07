@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## [0.2.1] - 2026-12-07
+
+### Fixed
+
+- Hardened Gate review against missing or invalid statuses, forged evidence, edited contracts, and conflicting duplicates.
+- Added contract integrity hashes and reproducible negative-case verification.
+
 ## [0.1.0] - 2026-02-16
 
 ### Added
