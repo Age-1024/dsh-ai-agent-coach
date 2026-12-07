@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## [0.4.1] - 2026-12-07
+
+### Fixed
+
+- Composer bridge supports both DSH `setDraft` and `insertText` APIs.
+- Queued prompts flush when the session composer mounts, including hidden-composer layouts.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

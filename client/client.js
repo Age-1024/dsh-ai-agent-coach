@@ -247,10 +247,11 @@ window.__ModuleLoader__.load({
     function CoachComposerDock({ input, inputActions }) {
       useEffect(() => {
         composerBridge.current = inputActions
-        if (composerBridge.pending && inputActions?.setDraft && inputActions?.submit) {
+        if (composerBridge.pending && inputActions?.submit) {
           const pending = composerBridge.pending
           composerBridge.pending = null
-          inputActions.setDraft(pending)
+          if (typeof inputActions.setDraft === 'function') inputActions.setDraft(pending)
+          else if (typeof inputActions.insertText === 'function') inputActions.insertText(pending, typeof inputActions.captureInsertion === 'function' ? inputActions.captureInsertion() : undefined)
           inputActions.submit()
         }
         return () => { if (composerBridge.current === inputActions) composerBridge.current = null }
@@ -259,14 +260,22 @@ window.__ModuleLoader__.load({
     }
     function sendToCurrentConversation(prompt) {
       const actions = composerBridge.current
-      if (!actions || typeof actions.setDraft !== 'function' || typeof actions.submit !== 'function') {
+      if (!actions || typeof actions.submit !== 'function') {
         composerBridge.pending = prompt
         layoutBridge?.selectPanel?.('conversation')
         return false
       }
-      actions.setDraft(prompt)
-      actions.submit()
-      return true
+      try {
+        if (typeof actions.setDraft === 'function') actions.setDraft(prompt)
+        else if (typeof actions.insertText === 'function') actions.insertText(prompt, typeof actions.captureInsertion === 'function' ? actions.captureInsertion() : undefined)
+        else { composerBridge.pending = prompt; layoutBridge?.selectPanel?.('conversation'); return false }
+        actions.submit()
+        return true
+      } catch {
+        composerBridge.pending = prompt
+        layoutBridge?.selectPanel?.('conversation')
+        return false
+      }
     }
     function App() {
       const [tasks, setTasks] = useState(() => { const stored = readTasks(); return stored.length ? stored : [demoTask()] })

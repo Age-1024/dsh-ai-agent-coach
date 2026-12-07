@@ -1,6 +1,6 @@
 {
   "name": "dsh-ai-agent-coach",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "AI 教 AI 的 DSH 工程教练：把需求、功能、验证、技能、MCP、运维和部署上线变成可验收的教学任务。",
   "keywords": [
     "dsh",
