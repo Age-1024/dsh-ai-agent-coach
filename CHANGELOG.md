@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.3.0] - 2026-12-07
+
+### Added
+
+- `coach_prompt_pack` host tool for copy-paste coach, learner, independent reviewer, and evolution arena prompts.
+- UI actions to copy role-specific prompts directly from a task.
+- Clearer practical next-step guidance for running a task across separate AI conversations.
+
 ## [0.2.2] - 2026-12-07
 
 ### Added

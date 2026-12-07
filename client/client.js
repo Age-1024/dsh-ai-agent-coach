@@ -120,6 +120,18 @@ window.__ModuleLoader__.load({
       const gates = (task.gates || []).map((item) => `- [${item.status === 'pass' ? 'x' : ' '}] ${item.title}`).join('\n')
       return `# ${LABELS[task.category]}：${task.goal}\n\n- 模式：${MODE_LABELS[task.mode]}\n- 范围：${task.allowedPaths?.join('、') || '待声明'}\n\n## 阶段\n${stages}\n\n## Gate\n${gates}\n\n## 验收标准\n${(task.acceptance || []).map((item) => `- [ ] ${item}`).join('\n') || '- [ ] 由任务启动前补充'}\n\n## 交付物\n${(task.artifacts || []).map((item) => `- ${item}`).join('\n')}`
     }
+    const promptPack = (task) => {
+      const stages = (task.stages || []).map((stage, index) => `${index + 1}. ${stage.title}`).join('\\n')
+      const gates = (task.gates || []).map((gate) => `- ${gate.title}`).join('\\n')
+      const acceptance = (task.acceptance || []).map((item) => `- ${item}`).join('\\n')
+      const contract = contractMarkdown(task)
+      return {
+        coach: `你是 AI 工程教练。目标：${task.goal}\\n\\n阶段：\\n${stages}\\n\\nGate：\\n${gates}\\n\\n验收：\\n${acceptance}\\n\\n每次只推进一个阶段；不接受“已完成”口头声明；要求真实证据引用。现在让学员先复述目标、列出未决问题和第一阶段计划。`,
+        learner: `你是学员 AI。请按以下契约逐阶段执行：\\n${contract}\\n\\n每个 Gate 必须提交 gateId、status、note、evidenceRef；没有证据就返回 blocked，不要伪造 pass。`,
+        reviewer: `你是独立评审 AI。只核对原始证据，不相信学员自报。契约：\\n${contract}\\n\\n检查每个 Gate 的证据引用、范围、负向场景和回滚证据，并输出 invalid/pass/fail/blocked。`,
+        arena: `让至少两个 AI 独立解决目标：${task.goal}。由更强裁判按正确性、完整性、证据、安全、清晰度排名，末尾淘汰并让胜者变异。每轮保留排名和证据。`,
+      }
+    }
     const skillMarkdown = (task) => `---\nname: ${task.category}-task-coach\ndescription: 由 AI 工程教练沉淀的可复用任务流程。\n---\n\n# ${task.goal}\n\n## 适用场景\n当需要完成“${LABELS[task.category]}”类任务时使用。\n\n## 操作步骤\n${(task.stages || []).map((item, index) => `${index + 1}. ${item.title}`).join('\n')}\n\n## 必须验收\n${(task.gates || []).map((item) => `- ${item.title}`).join('\n')}\n\n## 安全边界\n- 不把自报完成当成验收证据。\n- 涉及生产操作时先 dry-run、预发布和回滚演练。\n`
 
     function Icon({ children }) { return h('span', { className: 'aac-icon', 'aria-hidden': 'true' }, children) }
@@ -160,7 +172,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aac-detail-block' }, h('h3', null, '建议交付物'), h('div', { className: 'aac-artifacts' }, task.artifacts.map((artifact) => h('span', { className: 'aac-artifact', key: artifact }, artifact)))),
         h('div', { className: 'aac-detail-block' }, h('h3', null, '推进任务'), h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn aac-btn-primary', type: 'button', disabled: currentStage < 0, onClick: advanceStage }, currentStage < 0 ? '阶段已全部完成' : `完成当前阶段：${task.stages[currentStage].title}`))),
         h('form', { className: 'aac-evidence-form', onSubmit: submitEvidence }, h('h3', null, '提交 Gate 证据'), h('select', { className: 'aac-select', value: evidenceGate, onChange: (event) => setEvidenceGate(event.target.value) }, h('option', { value: '' }, '选择待验收 Gate'), task.gates.map((gate, index) => h('option', { value: index, key: `${task.id}-evidence-${index}`, disabled: gate.status === 'pass' }, `${gate.title}${gate.status === 'pass' ? '（已提交）' : ''}`))), h('input', { className: 'aac-input', value: evidenceRef, onChange: (event) => setEvidenceRef(event.target.value), placeholder: '证据引用，例如 test://run/123 或 review://diff/abc' }), h('textarea', { className: 'aac-textarea', value: evidenceNote, onChange: (event) => setEvidenceNote(event.target.value), placeholder: '说明评审者实际核对了什么' }), h('button', { className: 'aac-btn aac-btn-primary', type: 'submit' }, '提交证据并通过 Gate')),
-        h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(contractMarkdown(task)) }, h(Icon, null, '↗'), '复制任务契约'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(skillMarkdown(task)) }, '复制 Skill'), h('button', { className: 'aac-btn aac-btn-danger', type: 'button', onClick: onReset }, '重置演示任务'))
+        h('div', { className: 'aac-detail-block' }, h('h3', null, '马上开始'), h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => onCopy(promptPack(task).learner) }, '复制学员提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(promptPack(task).coach) }, '复制教练提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(promptPack(task).reviewer) }, '复制评审提示'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(promptPack(task).arena) }, '复制竞技场提示'))),
+        h('div', { className: 'aac-actions' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(contractMarkdown(task)) }, h(Icon, null, '↗'), '复制任务契约'), h('button', { className: 'aac-btn', type: 'button', onClick: () => onCopy(skillMarkdown(task)) }, '复制 Skill'), h('button', { className: 'aac-btn aac-btn-danger', type: 'button', onClick: onReset }, '清理演示任务'))
       )
     }
     function NewTaskForm({ onCreated, onCancel }) {

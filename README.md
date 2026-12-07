@@ -22,7 +22,7 @@ An agent saying “done” is not evidence. Requirements can be ambiguous, a dif
 - DSH sidebar workspace with task cards, category filters, stage progress, and Gate scores.
 - Task form for goal, category, mode, acceptance criteria, and allowed paths.
 - Three modes: **Coach**, **Autopilot**, and **Exam**.
-- Host tools: `coach_task_contract`, `coach_gate_review`, and `coach_evolution_arena`.
+- Host tools: `coach_task_contract`, `coach_prompt_pack`, `coach_gate_review`, and `coach_evolution_arena`.
 - Multi-agent evolution arena: candidates work independently, a stronger judge ranks them, low-ranked candidates are eliminated from the current arena, and survivors mutate into the next generation.
 - `/coach` command for quick usage and goal registration.
 - Bundled `ai-engineering-coach` skill.
