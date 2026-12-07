@@ -77,7 +77,7 @@
   },
   "scripts": {
     "smoke": "node scripts/smoke.mjs",
-    "check": "npm run smoke && node --check client/client.js"
+    "check": "npm run smoke && node --check client/client.js && node docs/verification-check.mjs"
   },
   "publishConfig": {
     "access": "public",

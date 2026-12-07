@@ -7,6 +7,8 @@ All notable changes to this project will be documented here.
 ### Added
 
 - Multi-agent evolution arena with bounded generations, stronger-model judging, tail elimination, survivor mutation, deterministic fallback, and retained evolution history.
+- Hardened Gate review: exact IDs, contract integrity hashes, explicit invalid status, evidence references, and duplicate/conflict detection.
+- Added reproducible behavioral verification for negative and anti-forgery cases.
 
 ### Added
 

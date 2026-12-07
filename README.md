@@ -85,13 +85,13 @@ Pass the resulting `contract` to the learner agent. At the end, review it with e
 {
   "contract": { "...": "contract from coach_task_contract" },
   "evidence": [
-    { "gateId": "feature-stage-1", "status": "pass", "note": "Existing auth middleware was cited" },
-    { "gateId": "feature-stage-2", "status": "pass", "note": "Diff stays inside allowed paths" }
+    { "gateId": "context-understood", "status": "pass", "note": "Reviewer checked the real auth entry point", "evidenceRef": "review://diff/abc123" },
+    { "gateId": "scope-controlled", "status": "pass", "note": "Reviewer checked the real diff paths", "evidenceRef": "review://diff/abc123" }
   ]
 }
 ```
 
-The reviewer does not treat a self-reported “done” as evidence.
+A pass requires a valid exact Gate ID plus a non-empty `note` and at least one `evidenceRef`, `source`, or `command`. Missing or unknown status is invalid; conflicting duplicate evidence makes the review invalid. The reviewer does not treat a self-reported “done” as evidence.
 
 ### Multi-agent evolution arena
 
@@ -103,6 +103,7 @@ Give independent candidate agents the same goal, then let a stronger judge compa
 npm install
 npm run smoke
 npm run check
+node docs/verification-check.mjs
 ```
 
 To test a local checkout in DSH without publishing to npm:
@@ -222,6 +223,7 @@ npm install dsh-ai-agent-coach
 npm install
 npm run smoke
 npm run check
+node docs/verification-check.mjs
 ```
 
 无需发布 npm，即可在 DSH 中测试本地代码：
@@ -341,6 +343,7 @@ npm install dsh-ai-agent-coach
 npm install
 npm run smoke
 npm run check
+node docs/verification-check.mjs
 ```
 
 npm に公開せず、ローカルのコードを DSH でテストするには次を実行します。

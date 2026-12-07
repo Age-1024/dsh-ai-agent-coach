@@ -18,9 +18,19 @@ assert.deepEqual(host.inject, ['tools', 'commands'])
 const contract = host.buildTaskContract({ goal: '增加健康检查接口', category: 'feature', mode: 'coach' })
 assert.equal(contract.category, 'feature')
 assert.equal(contract.gates.length, 4)
-const report = host.reviewTaskContract(contract, contract.gates.map((gate) => ({ gateId: gate.id, status: 'pass', note: 'smoke evidence' })))
+const report = host.reviewTaskContract(contract, contract.gates.map((gate) => ({ gateId: gate.id, status: 'pass', note: 'smoke evidence', evidenceRef: 'smoke://gate-evidence' })))
 assert.equal(report.status, 'pass')
 assert.equal(report.score, 100)
+const forged = host.reviewTaskContract(contract, contract.gates.map((gate) => ({ gateId: gate.id })))
+assert.equal(forged.status, 'invalid')
+assert.equal(forged.score, 0)
+const invalidStatus = host.reviewTaskContract(contract, contract.gates.map((gate) => ({ gateId: gate.id, status: 'unknown', note: 'fake', evidenceRef: 'smoke://invalid' })))
+assert.equal(invalidStatus.status, 'invalid')
+const modified = { ...contract, gates: contract.gates.slice(0, 1) }
+const modifiedReport = host.reviewTaskContract(modified, [{ gateId: modified.gates[0].id, status: 'pass', note: 'fake', evidenceRef: 'smoke://modified' }])
+assert.equal(modifiedReport.status, 'invalid')
+const duplicate = host.reviewTaskContract(contract, contract.gates.flatMap((gate) => [{ gateId: gate.id, status: 'pass', note: 'a', evidenceRef: 'smoke://a' }, { gateId: gate.id, status: 'fail', note: 'b', evidenceRef: 'smoke://b' }]))
+assert.equal(duplicate.status, 'invalid')
 const arena = await host.runEvolutionArena({
   goal: '设计一个安全的登录 API',
   rounds: 2,
