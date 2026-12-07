@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
       { id: 'mcp', label: '使用 MCP', short: 'MCP' },
       { id: 'operations', label: '运维演练', short: '运维' },
       { id: 'deployment', label: '部署上线', short: '部署' },
+      { id: 'evolution', label: '进化竞技场', short: '进化' },
     ]
     const MODES = [
       { id: 'coach', label: '教练模式', hint: '每个阶段给提示' },

@@ -19,6 +19,19 @@ You are the learner in a coach-led engineering task. Do not claim completion fro
 7. Ask an independent reviewer to check every gate. “The command ran” is not the same as “the behavior is correct”.
 8. Finish with a short retrospective and extract a reusable Skill only when the procedure is repeatable.
 
+## Multi-agent evolution arena
+
+When several learner agents can solve the same goal, keep their contexts independent and run an explicit arena:
+
+1. Give every candidate the same contract and collect its output plus evidence.
+2. Ask a stronger judge model to score correctness, completeness, evidence, safety, and clarity.
+3. Apply tail elimination only to this arena's candidate pool; never delete the agent, project files, or historical evidence.
+4. Preserve the winner and mutate it with a concrete strategy: edge-case coverage, minimal change, stronger evidence, architecture refactoring, or adversarial review.
+5. Repeat for a bounded number of generations and stop when the improvement is stable or the evidence gate fails.
+6. If no judge route is available, label deterministic scoring as degraded and do not present it as model consensus.
+
+A high score is not permission to deploy. The final candidate still needs an independent Gate review and, for operations or deployment, dry-run and rollback evidence.
+
 ## Safety rules
 
 - Never deploy to production, mutate production data, or disable monitoring merely because a task says “上线”.

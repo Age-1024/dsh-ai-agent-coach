@@ -21,6 +21,20 @@ assert.equal(contract.gates.length, 4)
 const report = host.reviewTaskContract(contract, contract.gates.map((gate) => ({ gateId: gate.id, status: 'pass', note: 'smoke evidence' })))
 assert.equal(report.status, 'pass')
 assert.equal(report.score, 100)
+const arena = await host.runEvolutionArena({
+  goal: '设计一个安全的登录 API',
+  rounds: 2,
+  survivorCount: 1,
+  mutationCount: 2,
+  candidates: [
+    { id: 'alpha', agent: '需求 Agent', output: '先澄清目标，定义登录成功、失败、权限和验收测试，并保留证据。', evidence: ['acceptance-tests.md'] },
+    { id: 'beta', agent: '实现 Agent', output: '直接改生产接口并跳过测试即可快速上线。', evidence: [] },
+  ],
+})
+assert.equal(arena.schema, 'dsh-ai-agent-coach/evolution-arena/v1')
+assert.equal(arena.history.length, 2)
+assert.equal(arena.best.agent, '需求 Agent')
+assert.equal(arena.judge.mode, 'deterministic')
 
 for (const file of ['lib/index.js', 'client/client.js', 'cordis.patch.yml', 'assets/logo.svg', 'README.md', 'README.zh.md', 'LICENSE', 'skills/ai-engineering-coach/SKILL.md']) {
   assert.ok(existsSync(join(root, file)), `missing ${file}`)

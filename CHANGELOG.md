@@ -6,6 +6,10 @@ All notable changes to this project will be documented here.
 
 ### Added
 
+- Multi-agent evolution arena with bounded generations, stronger-model judging, tail elimination, survivor mutation, deterministic fallback, and retained evolution history.
+
+### Added
+
 - AI Agent Coach DSH sidebar workspace.
 - Seven engineering teaching categories.
 - Coach, Autopilot, and Exam modes.
