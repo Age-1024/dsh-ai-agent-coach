@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to this project will be documented here.
+
+## [0.1.0] - 2026-02-16
+
+### Added
+
+- AI Agent Coach DSH sidebar workspace.
+- Seven engineering teaching categories.
+- Coach, Autopilot, and Exam modes.
+- `coach_task_contract` host tool.
+- `coach_gate_review` independent evidence review tool.
+- `/coach` command and bundled `ai-engineering-coach` Skill.
+- MIT license and public npm/DSH package metadata.
