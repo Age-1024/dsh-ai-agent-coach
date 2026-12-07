@@ -61,6 +61,11 @@ window.__ModuleLoader__.load({
     // prompt into whichever conversation is currently open.
     const composerBridge = { current: null, pending: null }
     let layoutBridge = null
+    let rightSidebarBridge = null
+    let rightSidebarTabsBridge = null
+    let rightSidebarTabDispose = null
+    const COACH_TAB_ID = 'ai-agent-coach-session'
+    const COACH_TAB_KIND = 'ai-agent-coach-session'
 
     const CSS = `
       .aac-root{--aac-bg:#0e1422;--aac-panel:#151d2e;--aac-panel-2:#1b2538;--aac-border:rgba(173,194,235,.16);--aac-border-strong:rgba(173,194,235,.3);--aac-text:#eef3ff;--aac-muted:#9aa9c4;--aac-faint:#71809b;--aac-brand:#79a9ff;--aac-brand-strong:#568eff;--aac-success:#51d39b;--aac-warning:#f3bf68;--aac-danger:#ff7f86;--aac-shadow:0 14px 44px rgba(0,0,0,.22);height:100%;min-height:0;background:var(--dsw-alias-bg-layer-1,var(--aac-bg));color:var(--dsw-alias-label-primary,var(--aac-text));font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow:auto}
@@ -72,10 +77,28 @@ window.__ModuleLoader__.load({
     const safeParse = (value) => {
       try { return JSON.parse(value) } catch { return null }
     }
+    const cleanGoal = (value, category = 'feature') => {
+      let goal = typeof value === 'string' ? value.trim() : ''
+      // Older builds persisted the whole Markdown contract as `goal`, sometimes
+      // with literal `\\n` separators. Keep only its heading and strip repeated
+      // category prefixes so the prompt never replays a stale contract.
+      goal = goal.split(/\\n|\r?\n/)[0].replace(/^#+\s*/, '').trim()
+      const label = LABELS[category]
+      if (label) {
+        while (goal.startsWith(`${label}：`)) goal = goal.slice(label.length + 1).trim()
+      }
+      return goal || '未命名工程任务'
+    }
     const readTasks = () => {
       if (typeof localStorage === 'undefined') return []
       const value = safeParse(localStorage.getItem(STORAGE_KEY) || '')
-      return Array.isArray(value) ? value : []
+      if (!Array.isArray(value)) return []
+      return value.map((task) => {
+        if (!task || typeof task !== 'object') return null
+        const category = LABELS[task.category] ? task.category : 'feature'
+        if (task.id === 'demo-ai-coach') return demoTask()
+        return { ...task, category, goal: cleanGoal(task.goal, category) }
+      }).filter(Boolean)
     }
     const writeTasks = (tasks) => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)) } catch { /* storage is optional */ }
@@ -122,18 +145,18 @@ window.__ModuleLoader__.load({
     }
     const contractMarkdown = (task) => {
       const stages = (task.stages || []).map((item, index) => `${index + 1}. ${item.title}`).join('\n')
-      const gates = (task.gates || []).map((item) => `- [${item.status === 'pass' ? 'x' : ' '}] ${item.title}`).join('\n')
+      const gates = (task.gates || []).map((item) => `- [${item.status === 'pass' && item.evidence?.ref ? 'x' : ' '}] ${item.id ? `${item.id}：` : ''}${item.title}`).join('\n')
       return `# ${LABELS[task.category]}：${task.goal}\n\n- 模式：${MODE_LABELS[task.mode]}\n- 范围：${task.allowedPaths?.join('、') || '待声明'}\n\n## 阶段\n${stages}\n\n## Gate\n${gates}\n\n## 验收标准\n${(task.acceptance || []).map((item) => `- [ ] ${item}`).join('\n') || '- [ ] 由任务启动前补充'}\n\n## 交付物\n${(task.artifacts || []).map((item) => `- ${item}`).join('\n')}`
     }
     const promptPack = (task) => {
-      const stages = (task.stages || []).map((stage, index) => `${index + 1}. ${stage.title}`).join('\\n')
-      const gates = (task.gates || []).map((gate) => `- ${gate.title}`).join('\\n')
-      const acceptance = (task.acceptance || []).map((item) => `- ${item}`).join('\\n')
+      const stages = (task.stages || []).map((stage, index) => `${index + 1}. ${stage.title}（${stage.status === 'done' ? '已完成' : stage.status === 'ready' ? '进行中' : '待开始'}）`).join('\n')
+      const gates = (task.gates || []).map((gate) => `- ${gate.id || gate.title}：${gate.title}（${gate.status === 'pass' && gate.evidence?.ref ? '已通过且有证据' : '未通过/待证据'}）`).join('\n')
+      const acceptance = (task.acceptance || []).map((item) => `- ${item}`).join('\n')
       const contract = contractMarkdown(task)
       return {
-        coach: `你是 AI 工程教练。目标：${task.goal}\\n\\n阶段：\\n${stages}\\n\\nGate：\\n${gates}\\n\\n验收：\\n${acceptance}\\n\\n每次只推进一个阶段；不接受“已完成”口头声明；要求真实证据引用。现在让学员先复述目标、列出未决问题和第一阶段计划。`,
-        learner: `你是学员 AI。请按以下契约逐阶段执行：\\n${contract}\\n\\n每个 Gate 必须提交 gateId、status、note、evidenceRef；没有证据就返回 blocked，不要伪造 pass。`,
-        reviewer: `你是独立评审 AI。只核对原始证据，不相信学员自报。契约：\\n${contract}\\n\\n检查每个 Gate 的证据引用、范围、负向场景和回滚证据，并输出 invalid/pass/fail/blocked。`,
+        coach: `你是 AI 工程教练。目标：${task.goal}\n\n阶段：\n${stages}\n\nGate：\n${gates}\n\n验收：\n${acceptance}\n\n重要：以上状态是当前真实任务状态，禁止把待开始或待证据项说成已完成。每次只推进一个阶段；不接受“已完成”口头声明；要求真实证据引用。现在让学员先复述目标、列出未决问题和第一阶段计划。`,
+        learner: `你是学员 AI。请按以下契约逐阶段执行：\n${contract}\n\n这是当前任务的唯一状态来源；不要复制或篡改其中的标题、阶段、Gate。每个 Gate 必须提交 gateId、status、note、evidenceRef；没有证据就返回 blocked，不要伪造 pass。先只处理第一个“进行中/待开始”阶段。`,
+        reviewer: `你是独立评审 AI。只核对原始证据，不相信学员自报。契约：\n${contract}\n\n检查每个 Gate 的精确 gateId、证据引用、范围、负向场景和回滚证据，并输出 invalid/pass/fail/blocked；不要自行把待验收 Gate 改成 pass。`,
         arena: `让至少两个 AI 独立解决目标：${task.goal}。由更强裁判按正确性、完整性、证据、安全、清晰度排名，末尾淘汰并让胜者变异。每轮保留排名和证据。`,
       }
     }
@@ -304,6 +327,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'aac-header-actions' },
           h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => setCreating(true) }, '+ 新建教学任务'),
+          h('button', { className: 'aac-btn', type: 'button', onClick: () => rightSidebarBridge?.openTab?.(COACH_TAB_KIND) }, '在对话旁打开'),
           h('button', { className: 'aac-btn', type: 'button', onClick: resetDemo }, '重置演示')
         )
       )
@@ -343,11 +367,19 @@ window.__ModuleLoader__.load({
     }
     const name = NAME
     const inject = ['slots']
+    function SessionCoachTab() {
+      return h('div', { className: 'aac-session-tab' }, h(App, {}))
+    }
     function apply(ctx) {
       layoutBridge = ctx?.get?.('layout') || null
+      rightSidebarBridge = ctx?.get?.('sidebarRight') || null
+      rightSidebarTabsBridge = ctx?.get?.('sidebarRightTabs') || null
+      if (rightSidebarTabsBridge?.register) rightSidebarTabDispose = rightSidebarTabsBridge.register({ id: COACH_TAB_ID, kind: COACH_TAB_KIND, title: () => 'AI 教练', keepMounted: true })
       injectCss()
       if (!ctx?.slots?.inject || !ctx?.slots?.register) return
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(App, {})))
+      ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({ name: 'sidebar.right.pane.tab', key: COACH_TAB_KIND }, (props = {}) => h(SessionCoachTab, props)))
+      ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: COACH_TAB_KIND }, () => h('span', null, 'AI 教练')))
       ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'ai-agent-coach-composer-bridge', order: 90, label: 'AI 教练' }, (props = {}) => h(SessionDock, props)))
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: 'AI 教练' }, (owner = {}) => h('span', { className: 'aac-panel-mark', 'aria-hidden': 'true', style: { display: 'inline-flex', width: `${owner.size || 18}px`, height: `${owner.size || 18}px`, alignItems: 'center', justifyContent: 'center', borderRadius: '6px', background: 'linear-gradient(135deg,#79a9ff,#7d68ff)', color: '#fff', fontSize: `${Math.max(11, Math.round((owner.size || 18) * .65))}px`, fontWeight: 800, boxShadow: '0 3px 12px rgba(86,142,255,.34)' } }, '✦')))
     }

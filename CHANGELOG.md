@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.5.0] - 2026-12-07
+
+### Added
+
+- Session-aligned AI Coach tab for the DSH right sidebar.
+- “在对话旁打开” action to open Coach beside the current conversation.
+- Existing composer bridge remains available for direct prompt dispatch.
+
 ## [0.4.1] - 2026-12-07
 
 ### Fixed
