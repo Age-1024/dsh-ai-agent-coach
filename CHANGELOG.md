@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## [0.6.1] - 2026-12-07
+
+### Added
+
+- Always-visible ✦ trigger beside the current conversation header to open the Coach Session tab.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
