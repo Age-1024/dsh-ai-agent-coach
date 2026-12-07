@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- Automatic Session Coach dashboard in the right sidebar.
+- Next-step, overall progress, Gate score, reviewer, and evolution actions aligned to the current task.
+- Compact side-panel layout for working beside the conversation.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
