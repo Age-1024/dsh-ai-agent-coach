@@ -19,11 +19,11 @@ npm run check
 
 ## Pull requests
 
-All changes must come through a pull request. Direct pushes to `main` are disabled by repository policy, and `CODEOWNERS` requests review from `@Age-1024` for every path.
+All changes must come through a pull request. Direct pushes to `master` are disabled by repository policy, and `CODEOWNERS` requests review from `@Age-1024` for every path.
 
 Before opening a PR:
 
-- create a focused branch from `main`;
+- create a focused branch from `master`;
 - run `npm run check` and `git diff --check`;
 - describe the user problem, contract or UI change, verification commands, and compatibility impact;
 - disclose any security or side-effect implications;

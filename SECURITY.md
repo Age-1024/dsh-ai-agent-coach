@@ -17,4 +17,4 @@ AI Agent Coach is designed to generate and review task contracts. It must not si
 
 ## Supported versions
 
-Only the latest published release and the `main` branch receive fixes by default.
+Only the latest published release and the `master` branch receive fixes by default.

@@ -32,4 +32,4 @@ Commands and relevant output:
 
 - [ ] The diff is scoped to this PR.
 - [ ] No secrets or private data are included.
-- [ ] I understand that `main` is owner-review only and this PR must be approved before merge.
+- [ ] I understand that `master` is owner-review only and this PR must be approved before merge.
