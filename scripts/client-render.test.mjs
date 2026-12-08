@@ -245,7 +245,7 @@ test('the decision chain shows judge and human choices with their reasons', () =
   assert.match(page, /人工抉择：甲/, 'a human decision is shown distinctly')
   assert.match(page, /我选甲，因为它考虑了回滚/, 'the human reason is kept')
   assert.match(page, /衍生智能体：g2-mutant-1/, 'spawning a new agent is logged')
-  assert.match(page, /智能体演变/, 'the agent lineage is shown')
+  assert.match(page, /智能体记录（历史运行未归属）/, 'legacy lineage stays visible and is explicitly unscoped')
   assert.match(page, /父代 甲/, 'a child names its parent')
   assert.match(page, /被采纳/, 'the accepted agent is marked')
   assert.match(page, /token 未提供/, 'an unavailable token count is stated, not guessed')
@@ -313,7 +313,7 @@ test('the judging card lists the candidates of this run and offers pick/retire',
     { at: 1, kind: 'judge', agent: '乙', reason: '排名靠后淘汰', thinking: 'safety=0', score: 0, tokens: null },
     { at: 1, kind: 'spawn', agent: 'g2-mutant-1', reason: '基于 a 生成变异', thinking: null, score: null, tokens: null },
   ]
-  const view = expand(hooks().JudgingCard({ arena: { status: 'decided' }, decisions }))
+  const view = expand(hooks().JudgingCard({ arena: { status: 'decided' }, decisions: decisions.map((item) => ({ ...item, run: 1 })) }))
   const page = ownText(view)
   assert.match(page, /人工评判/)
   assert.match(page, /甲/)
@@ -333,7 +333,7 @@ test('the judging card says so when no candidate exists yet', () => {
 })
 
 test('a run without an adoptable winner is flagged in the judging card', () => {
-  const decisions = [{ at: 1, kind: 'judge', agent: '甲', reason: '保留', thinking: null, score: 90, tokens: null }]
+  const decisions = [{ at: 1, kind: 'judge', agent: '甲', reason: '保留', thinking: null, score: 90, tokens: null, run: 1 }]
   const page = ownText(expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions })))
   assert.match(page, /没有产生可采用胜者/)
   assert.match(page, /仍要通过独立 Gate/)
@@ -411,4 +411,44 @@ test('the agent lineage lists only the latest run, without duplicates', () => {
   assert.doesNotMatch(page, /旧/, 'entries from an earlier run are dropped')
   const ids = nodes(view).filter((node) => node.props.className === 'aac-step-name').map((node) => ownText(node))
   assert.equal(ids.filter((id) => id === 'g2-mutant-1').length, 1, 'the same agent is not listed twice')
+})
+
+test('unscoped historical candidates cannot enter a scoped selection', () => {
+  const decisions = [
+    { kind: 'judge', agent: '旧数据', score: 100 },
+    { kind: 'judge', agent: '当前候选', score: 50, run: 2 },
+  ]
+  const page = ownText(expand(hooks().JudgingCard({ arena: { status: 'decided' }, decisions })))
+  assert.match(page, /当前候选/)
+  assert.doesNotMatch(page, /旧数据/)
+})
+
+test('only historical candidates are retained as history, never ranked for selection', () => {
+  const view = expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions: [
+    { kind: 'judge', agent: '旧数据', score: 100 },
+  ] }))
+  assert.match(ownText(view), /旧记录没有运行标识/)
+  assert.equal(nodes(view).filter((node) => node.type === 'button').length, 0)
+})
+
+test('a reference-only latest run must not fall back to an earlier judged run', () => {
+  const view = expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions: [
+    { kind: 'judge', agent: '旧胜者', score: 100, run: 1 },
+    { kind: 'reference', agent: '本地参考', score: 39, run: 2 },
+  ] }))
+  assert.match(ownText(view), /最近一次竞技没有有效的裁判候选/)
+  assert.doesNotMatch(ownText(view), /旧胜者/)
+  assert.equal(nodes(view).filter((node) => node.type === 'button').length, 0)
+})
+
+test('lineage and counters distinguish scoped runs from historical entries', () => {
+  const page = ownText(expand(hooks().DecisionsCard({
+    decisions: [{ run: 1 }, { run: 2 }, {}],
+    agents: [{ id: '旧谱系' }, { id: '当前谱系', run: 2 }],
+    metrics: { rounds: 1, judgeCalls: 0, tokens: null },
+  })))
+  assert.match(page, /跨 2 次已标识竞技/)
+  assert.match(page, /含历史未归属记录/)
+  assert.match(page, /当前谱系/)
+  assert.doesNotMatch(page, /旧谱系/)
 })

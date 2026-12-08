@@ -204,13 +204,13 @@ window.__ModuleLoader__.load({
     // must be scoped to one run: ranking a 39 from a no-judge round against a 100
     // from a judged round would be a comparison that never happened.
     function latestRun(decisions) {
-      const runs = (Array.isArray(decisions) ? decisions : []).map((item) => item?.run).filter((run) => typeof run === 'number')
+      const runs = (Array.isArray(decisions) ? decisions : []).map((item) => item?.run).filter((run) => Number.isFinite(run))
       return runs.length ? Math.max(...runs) : null
     }
     function sameRun(items, run) {
       const list = Array.isArray(items) ? items : []
-      if (run === null) return list
-      return list.filter((item) => item?.run === run || item?.run === undefined)
+      if (run === null) return []
+      return list.filter((item) => item?.run === run)
     }
 
     function JudgingCard({ arena, decisions, sessions }) {
@@ -223,7 +223,12 @@ window.__ModuleLoader__.load({
       if (!candidates.length) {
         return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
           h('div', { className: 'aac-card-head' }, h('h2', null, '人工评判'), h('span', null, '没有候选可评判')),
-          h('div', { className: 'aac-list' }, h('p', { className: 'aac-note', style: { margin: '2px 8px' } }, '先跑一次竞技，候选才会出现在这里。')))
+          h('div', { className: 'aac-list' }, h('p', { className: 'aac-note', style: { margin: '2px 8px' } },
+            Array.isArray(decisions) && decisions.length
+              ? latestRun(decisions) === null
+                ? '旧记录没有运行标识，无法确认同场候选，不能合并排名或选拔；历史记录仍保留在抉择链路。'
+                : '最近一次竞技没有有效的裁判候选；参考分不能冒充裁判评分。'
+              : '先跑一次竞技，候选才会出现在这里。')))
       }
       const command = (agent, action) => `请用 coach_record_decision 记录一次人工抉择：kind=human，agent=${agent}，reason=${action === 'retire' ? '人工淘汰' : '人工选中'}（我的人工决定），score=（我给你打分），thinking=（我的理由）。记录后不要执行任何代码。`
       const copy = (text, marker) => {
@@ -271,7 +276,7 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
         h('div', { className: 'aac-card-head' },
           h('h2', null, '抉择链路'),
-          h('span', null, metrics ? `${metrics.rounds || 0} 代 · 裁判调用 ${metrics.judgeCalls || 0} · token ${metrics.tokens === null || metrics.tokens === undefined ? '未提供' : metrics.tokens}${(() => { const runs = new Set(list.map((item) => item.run).filter((run) => typeof run === 'number')); return runs.size > 1 ? ` · 跨 ${runs.size + 1} 次竞技` : '' })()}` : `${list.length} 条`)),
+          h('span', null, metrics ? `${metrics.rounds || 0} 代 · 裁判调用 ${metrics.judgeCalls || 0} · token ${metrics.tokens === null || metrics.tokens === undefined ? '未提供' : metrics.tokens}${(() => { const runs = new Set(list.map((item) => item.run).filter((run) => Number.isFinite(run))); const legacy = list.some((item) => !Number.isFinite(item.run)); return `${runs.size > 1 ? ` · 跨 ${runs.size} 次已标识竞技` : ''}${legacy ? ' · 含历史未归属记录' : ''}` })()}` : `${list.length} 条`)),
         list.length
           ? h('div', { className: 'aac-list' }, list.map((item, index) => h('div', { className: 'aac-step', key: `d-${index}` },
             h('span', { className: 'aac-idx' }, item.kind === 'human' ? '人' : item.kind === 'spawn' ? '＋' : item.kind === 'retire' ? '−' : item.kind === 'reference' ? '参' : '评'),
@@ -282,8 +287,8 @@ window.__ModuleLoader__.load({
             h('span', { className: 'aac-tag' }, item.at ? `第 ${item.at} 代` : '记录'))))
           : h('div', { className: 'aac-empty' }, '还没有抉择记录。跑一次竞技，或让我把你的选择记下来（coach_record_decision）。'),
         Array.isArray(agents) && agents.length
-          ? h('div', { className: 'aac-list' }, h('div', { className: 'aac-step-sub', style: { padding: '4px 8px' } }, '智能体演变（最近一次竞技）'),
-            [...new Map(sameRun(agents, latestRun(agents)).map((agent) => [`${agent.run ?? ''}-${agent.id}`, agent])).values()]
+          ? h('div', { className: 'aac-list' }, h('div', { className: 'aac-step-sub', style: { padding: '4px 8px' } }, latestRun(agents) === null ? '智能体记录（历史运行未归属）' : '智能体演变（最近一次竞技）'),
+            [...new Map((latestRun(agents) === null ? agents : sameRun(agents, latestRun(agents))).map((agent) => [`${agent.run ?? ''}-${agent.id}`, agent])).values()]
               .map((agent, index) => h('div', { className: 'aac-step', key: `${agent.run ?? ''}-${agent.id}-${index}` },
                 h('span', { className: 'aac-idx' }, agent.status === 'done' ? '✓' : '·'),
                 h('div', null, h('span', { className: 'aac-step-name' }, agent.id), h('span', { className: 'aac-step-sub' }, `${agent.role}${agent.parentId ? ` · 父代 ${agent.parentId}` : ''}${agent.note ? ` · ${agent.note}` : ''}`)),
