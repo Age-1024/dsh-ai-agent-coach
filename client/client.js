@@ -272,6 +272,9 @@ window.__ModuleLoader__.load({
       return h('div', null,
         // The header already carries the back control; a second one duplicated it.
         h('h2', { className: 'aac-title', style: { marginTop: 0 } }, label),
+        // What this page actually read from the session projection. Without it, an
+        // empty section cannot be told apart from data that never arrived.
+        h('p', { className: 'aac-sub' }, `数据来源：本会话投影 · 契约 ${facts.coach?.contract ? `${facts.coach.contract.stages.length} 阶段/${facts.coach.contract.gates.length} Gate` : '无'} · 竞技 ${facts.coach?.arena ? facts.coach.arena.status : '无'} · 抉择 ${Array.isArray(facts.coach?.decisions) ? facts.coach.decisions.length : 0} 条`),
         // Clicking the session opens that conversation: the report is a view of the
         // session, so getting back to the conversation must take one click.
         h('p', { className: 'aac-sub' },

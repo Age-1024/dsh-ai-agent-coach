@@ -338,3 +338,28 @@ test('a run without an adoptable winner is flagged in the judging card', () => {
   assert.match(page, /没有产生可采用胜者/)
   assert.match(page, /仍要通过独立 Gate/)
 })
+test('the report states what it actually read from the projection', () => {
+  const withRecord = {
+    ...rows[SESSION],
+    projectionValues: {
+      ...rows[SESSION].projectionValues,
+      coachTask: {
+        contract: { id: 'c', category: 'feature', categoryLabel: '写功能', stages: [{ order: 1, title: '探索' }], gates: [{ id: 'g', title: 'G', evidence: 'E' }], acceptance: ['a'] },
+        arena: { status: 'decided', rounds: 1, bestAgent: '甲', bestScore: 90, decidedAt: 1, eliminated: 1, mutations: 0, judgeMode: 'strong-model', note: null, judgedBy: 'judge', directionOnly: false, hardGate: null },
+        decisions: [{ at: 1, kind: 'judge', agent: '甲', reason: 'r', thinking: null, score: 90, tokens: null }],
+        agents: [], metrics: null, updatedSeq: 5,
+      },
+    },
+  }
+  const page = ownText(expand(hooks().Report({ row: withRecord, onBack: () => {}, onOpen: () => {} })))
+  assert.match(page, /数据来源：本会话投影/)
+  assert.match(page, /契约 1 阶段\/1 Gate/)
+  assert.match(page, /竞技 decided/)
+  assert.match(page, /抉择 1 条/)
+
+  // Without a record it must say "无"/0 instead of leaving the reader guessing.
+  const empty = ownText(expand(hooks().Report({ row: rows[SESSION], onBack: () => {}, onOpen: () => {} })))
+  assert.match(empty, /契约 无/)
+  assert.match(empty, /竞技 无/)
+  assert.match(empty, /抉择 0 条/)
+})
