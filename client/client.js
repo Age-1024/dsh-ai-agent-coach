@@ -61,6 +61,7 @@ window.__ModuleLoader__.load({
     let layoutBridge = null
     let rightSidebarBridge = null
     let rightSidebarTabsBridge = null
+    let openRightbar = null
     let rightSidebarTabDispose = null
     const COACH_TAB_ID = 'ai-agent-coach-session'
     const COACH_TAB_KIND = 'ai-agent-coach-session'
@@ -125,12 +126,13 @@ window.__ModuleLoader__.load({
     const skillMarkdown = (task) => `---\nname: ${task.category}-task-coach\ndescription: 由 AI 工程教练沉淀的可复用任务流程。\n---\n\n# ${task.goal}\n\n## 操作步骤\n${(task.stages || []).map((item, index) => `${index + 1}. ${item.title}`).join('\n')}\n\n## 必须验收\n${(task.gates || []).map((item) => `- ${item.title}`).join('\n')}\n\n## 安全边界\n- 不把自报完成当成验收证据。\n- 涉及生产操作时先 dry-run、预发布和回滚演练。\n`
 
     function openCoachTab() {
-      const bridge = rightSidebarBridge
       try {
-        if (typeof bridge?.openTab === 'function') { bridge.openTab(COACH_TAB_KIND); return true }
-        if (typeof bridge?.open === 'function') { bridge.open(COACH_TAB_KIND); return true }
-        if (typeof bridge?.setTab === 'function') { bridge.setTab(COACH_TAB_KIND); return true }
+        if (typeof rightSidebarBridge?.openTab === 'function') { rightSidebarBridge.openTab(COACH_TAB_KIND); return true }
+        if (typeof rightSidebarBridge?.open === 'function') { rightSidebarBridge.open(COACH_TAB_KIND); return true }
+        if (typeof rightSidebarBridge?.setTab === 'function') { rightSidebarBridge.setTab(COACH_TAB_KIND); return true }
+        if (typeof openRightbar === 'function') { openRightbar(true, false); return true }
       } catch { /* fallback to main coach panel */ }
+      layoutBridge?.selectPanel?.('conversation')
       return false
     }
     function sendToCurrentConversation(prompt) {
@@ -249,7 +251,7 @@ window.__ModuleLoader__.load({
     }
     function CoachGuideIcon() { return h('span', { style: { display: 'inline-grid', placeItems: 'center', width: '18px', height: '18px', border: '1px solid #8ab4ff', borderRadius: '4px', color: '#8ab4ff', fontSize: '11px', fontWeight: 800 } }, '✦') }
     function apply(ctx) {
-      layoutBridge = ctx?.get?.('layout') || null; rightSidebarBridge = ctx?.get?.('sidebarRight') || null; rightSidebarTabsBridge = ctx?.get?.('sidebarRightTabs') || null
+      layoutBridge = ctx?.get?.('layout') || null; openRightbar = typeof layoutBridge?.openRightbar === 'function' ? layoutBridge.openRightbar.bind(layoutBridge) : null; rightSidebarBridge = ctx?.get?.('sidebarRight') || null; rightSidebarTabsBridge = ctx?.get?.('sidebarRightTabs') || null
       if (rightSidebarTabsBridge?.register) rightSidebarTabDispose = rightSidebarTabsBridge.register({ id: COACH_TAB_ID, kind: COACH_TAB_KIND, priority: 'extension', title: () => 'AI 教练', keepMounted: true, guide: [{ id: 'open', order: 15, title: () => 'AI 教练', description: () => '查看当前对话的任务进度、下一步和独立评审', icon: CoachGuideIcon }] })
       injectCss(); if (!ctx?.slots?.inject || !ctx?.slots?.register) return
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, () => h(App, {})))
