@@ -102,6 +102,19 @@ window.__ModuleLoader__.load({
     // Everything the coach shows about a session comes from the Host's own
     // projections on that session's list row: `goal`, `todos`, and the coach
     // record this plugin's Host half folds from its tools.
+    const reviewLabels = { pass: '通过', fail: '失败', blocked: '阻塞', invalid: '无效' }
+    function reviewOf(coach) {
+      const invalid = (reason) => ({ status: 'invalid', results: [], errors: [reason], summary: reason })
+      if (coach?.reviewIssue) return invalid(coach.reviewIssue)
+      const report = coach?.review
+      if (!report) return null
+      const contract = coach?.contract
+      if (!contract || report.contractId !== contract.id || !contract.contractHash || report.contractHash !== contract.contractHash) return invalid('报告与当前契约 ID 或完整性哈希不匹配')
+      if (!reviewLabels[report.status]) return invalid('报告状态无效')
+      return report
+    }
+    function reviewLabel(review) { return review ? reviewLabels[review.status] || '无效' : '未提交' }
+
     function sessionFacts(row) {
       const values = row?.projectionValues
       const todos = values?.todos
@@ -124,7 +137,7 @@ window.__ModuleLoader__.load({
       const progress = listed
         ? { state: 'listed', total: listed.length, done: listed.filter((item) => item.status === 'completed').length }
         : todos === null ? { state: 'none', total: 0, done: 0 } : { state: 'unloaded', total: 0, done: 0 }
-      return { goal: typeof goal === 'string' && goal ? goal : '', todos: listed, progress, coach, next: nextStepOf(listed ?? todos, goal) }
+      return { goal: typeof goal === 'string' && goal ? goal : '', todos: listed, progress, coach, review: reviewOf(coach), next: nextStepOf(listed ?? todos, goal) }
     }
     function progressLabel(progress) {
       if (progress.state === 'listed') return `本轮待办 ${progress.done}/${progress.total}`
@@ -147,13 +160,13 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'aac-row-sum' },
                   h('span', null, progressLabel(facts.progress)),
                   facts.next.kind === 'continue' ? h('span', { className: 'doing' }, `进行中：${facts.next.text}`) : null,
-                  h('span', null, '独立验收：未开始')))
+                  h('span', null, `独立验收：${reviewLabel(facts.review)}`)))
             }))
             : h('div', { className: 'aac-empty' }, ready ? '暂无会话，新建会话并输入目标即可开始。' : '会话数据未就绪，请检查连接或稍后重试。')),
         h('p', { className: 'aac-note' }, '「本轮未列出待办」表示 AI 本轮没有记录步骤，「待办未加载」表示进度数据尚未同步。验收通过只会来自独立评审。'))
     }
 
-    function ContractCard({ contract }) {
+    function ContractCard({ contract, review }) {
       if (!contract) {
         return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
           h('div', { className: 'aac-card-head' }, h('h2', null, '契约'), h('span', null, '尚未生成')),
@@ -164,14 +177,28 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
         h('div', { className: 'aac-card-head' }, h('h2', null, '契约'), h('span', null, `${contract.categoryLabel} · ${contract.stages.length} 阶段 / ${contract.gates.length} Gate`)),
         h('div', { className: 'aac-list' },
+          h('p', { className: 'aac-note', style: { padding: '6px 8px' } }, `Gate 验收：${reviewLabel(review)}${review && Number.isFinite(review.total) ? ` · ${review.passed}/${review.total} 通过` : ''}`),
+          review?.summary ? h('p', { className: 'aac-note', style: { padding: '0 8px' } }, review.summary) : null,
+          review?.errors?.length ? h('p', { className: 'aac-note', style: { padding: '0 8px' } }, `错误：${review.errors.join('；')}`) : null,
           h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '阶段'), contract.stages.map((stage) => h('div', { className: 'aac-step', key: `s-${stage.order}` },
             h('span', { className: 'aac-idx' }, stage.order),
             h('div', null, h('span', { className: 'aac-step-name' }, stage.title)),
             h('span', { className: 'aac-tag' }, '待证据')))),
-          h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '独立 Gate（每个都需要可复核证据）'), contract.gates.map((gate) => h('div', { className: 'aac-step', key: `g-${gate.id}` },
-            h('span', { className: 'aac-idx' }, '◻'),
-            h('div', null, h('span', { className: 'aac-step-name' }, `${gate.id} · ${gate.title}`), h('span', { className: 'aac-step-sub' }, `需要：${gate.evidence}`)),
-            h('span', { className: 'aac-tag' }, '未提交'))))))
+          h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '独立 Gate（每个都需要可复核证据）'), contract.gates.map((gate) => {
+            const result = review?.results?.find((item) => item.gateId === gate.id)
+            const status = result?.status || (review?.status === 'invalid' ? 'invalid' : null)
+            return h('div', { className: 'aac-step', key: `g-${gate.id}` },
+              h('span', { className: 'aac-idx' }, status === 'pass' ? '✓' : status ? '!' : '◻'),
+              h('div', null,
+                h('span', { className: 'aac-step-name' }, `${gate.id} · ${gate.title}`),
+                h('span', { className: 'aac-step-sub' }, `需要：${gate.evidence}`),
+                result?.evidence ? h('span', { className: 'aac-step-sub' }, `证据：${result.evidence}`) : null,
+                result?.evidenceRef ? h('span', { className: 'aac-step-sub' }, `证据引用：${result.evidenceRef}`) : null,
+                result?.source ? h('span', { className: 'aac-step-sub' }, `来源：${result.source}`) : null,
+                result?.command ? h('span', { className: 'aac-step-sub' }, `命令：${result.command}`) : null,
+                result?.error ? h('span', { className: 'aac-step-sub' }, `错误：${result.error}`) : null),
+              h('span', { className: 'aac-tag' }, status ? reviewLabels[status] || '无效' : '未提交'))
+          }))))
     }
 
     function ArenaCard({ arena }) {
@@ -312,7 +339,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aac-stats' },
           h('div', { className: 'aac-stat' }, h('small', null, '本轮待办'), h('b', null, facts.progress.state === 'listed' ? `${facts.progress.done} / ${facts.progress.total}` : progressLabel(facts.progress))),
           h('div', { className: 'aac-stat' }, h('small', null, '会话状态'), h('b', null, row.running ? '最近报告：运行中' : row.blank ? '等待输入' : '最近报告：空闲')),
-          h('div', { className: 'aac-stat' }, h('small', null, '独立验收'), h('b', null, '未开始'))),
+          h('div', { className: 'aac-stat' }, h('small', null, '独立验收'), h('b', null, reviewLabel(facts.review)))),
         h('div', { className: 'aac-guide' },
           h('small', null, '教练建议的下一步'),
           h('p', { className: 'aac-guide-step' }, facts.next.text || '暂无'),
@@ -325,7 +352,7 @@ window.__ModuleLoader__.load({
               h('div', null, h('span', { className: 'aac-step-name' }, cleanStepText(item.content)), h('span', { className: 'aac-step-sub' }, item.status === 'in_progress' ? 'AI 报告：进行中' : item.status === 'completed' ? 'AI 报告：已完成，待独立验收' : 'AI 报告：待开始')),
               h('span', { className: 'aac-tag' + (item.status === 'in_progress' ? ' on' : '') }, item.status === 'in_progress' ? '进行中' : item.status === 'completed' ? '待验收' : '待开始'))))
             : h('div', { className: 'aac-empty' }, facts.progress.state === 'unloaded' ? '这个会话的进度数据尚未同步。' : '本轮 AI 还没有记录步骤。')),
-        h(ContractCard, { contract: facts.coach?.contract || null }),
+        h(ContractCard, { contract: facts.coach?.contract || null, review: facts.review }),
         h(ArenaCard, { arena: facts.coach?.arena || null }),
         h(DecisionsCard, { decisions: facts.coach?.decisions, agents: facts.coach?.agents, metrics: facts.coach?.metrics }),
         h(JudgingCard, { arena: facts.coach?.arena || null, decisions: facts.coach?.decisions }),

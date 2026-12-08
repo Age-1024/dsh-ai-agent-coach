@@ -106,7 +106,7 @@ for (const { name, fn } of checks) {
   catch (error) { results.push({ name, status: 'fail', error: error?.message || String(error) }) }
 }
 
-const files = ['lib/index.js', 'lib/session-projection.js', 'client/client.js', 'package.json', 'scripts/smoke.mjs', 'scripts/session-projection.test.mjs', 'scripts/client-render.test.mjs', 'scripts/arena.test.mjs', 'scripts/session-task.test.mjs', 'scripts/guidance-parity.test.mjs', 'scripts/coach-projection.test.mjs', 'scripts/json-extract.test.mjs', 'docs/verification-check.mjs']
+const files = ['lib/index.js', 'lib/session-projection.js', 'client/client.js', 'package.json', 'scripts/smoke.mjs', 'scripts/session-projection.test.mjs', 'scripts/client-render.test.mjs', 'scripts/arena.test.mjs', 'scripts/session-task.test.mjs', 'scripts/guidance-parity.test.mjs', 'scripts/coach-projection.test.mjs', 'scripts/json-extract.test.mjs', 'scripts/gate-review.test.mjs', 'docs/verification-check.mjs']
 const hashes = Object.fromEntries(files.map((file) => [file, createHash('sha256').update(readFileSync(join(root, file))).digest('hex')]))
 const failed = results.filter((item) => item.status === 'fail')
 console.log(JSON.stringify({ schema: 'dsh-ai-agent-coach/verification/v2', ok: failed.length === 0, node: process.version, results, hashes }, null, 2))

@@ -9,6 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { buildTaskContract, coachRecordOf, reviewTaskContract } from '../lib/index.js'
 
 const source = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8')
 const SESSION = 'session-aaaa-1111'
@@ -125,7 +126,7 @@ test('overview lists one row per user session with that session own progress', (
   assert.match(summary('修复会话联动'), /进行中：实现/)
   assert.match(summary('无待办会话'), /本轮未列出待办/)
   assert.match(summary('未加载会话'), /待办未加载/)
-  for (const row of rowNodes) assert.match(textIn(row, 'aac-row-sum'), /独立验收：未开始/)
+  for (const row of rowNodes) assert.match(textIn(row, 'aac-row-sum'), /独立验收：未提交/)
   // Archived, non-current blank and subagent sessions are not listed as tasks.
   const page = ownText(tree)
   assert.doesNotMatch(page, /已归档|子代理|旧空白会话/)
@@ -451,4 +452,60 @@ test('lineage and counters distinguish scoped runs from historical entries', () 
   assert.match(page, /含历史未归属记录/)
   assert.match(page, /当前谱系/)
   assert.doesNotMatch(page, /旧谱系/)
+})
+
+function gateReviewRow(status = 'pass') {
+  const c = buildTaskContract({ goal: 'Gate UI regression fixture', category: 'feature' })
+  const evidence = c.gates.map(g => ({ gateId: g.id, status: status === 'invalid' ? 'unknown' : status, note: 'fixture proof', evidenceRef: 'fixture://gate', source: 'fixture source', command: 'fixture command' }))
+  const report = reviewTaskContract(c, evidence)
+  return { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { contract: coachRecordOf(c).contract, review: report, reviewIssue: null } } }
+}
+
+for (const [status, label] of [['pass', '通过'], ['fail', '失败'], ['blocked', '阻塞'], ['invalid', '无效']]) {
+  test(`report and overview show actual Gate status ${status}`, () => {
+    const row = gateReviewRow(status)
+    const view = expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} }))
+    assert.equal(ownText(byClass(view, 'aac-stat')[2]), `独立验收 ${label}`)
+    const page = ownText(view)
+    assert.match(page, new RegExp(`Gate 验收：${label}`))
+    assert.match(page, /证据：fixture proof/)
+    assert.match(page, /证据引用：fixture:\/\/gate/)
+    assert.match(page, /来源：fixture source/)
+    assert.match(page, /命令：fixture command/)
+    const overview = ownText(expand(hooks().Overview({ rows: [row], ready: true, onOpen: () => {} })))
+    assert.match(overview, new RegExp(`独立验收：${label}`))
+  })
+}
+
+test('no report means unsubmitted, while missing evidence means failure', () => {
+  const row = gateReviewRow()
+  row.projectionValues.coachTask.review = null
+  const unsubmitted = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+  assert.match(unsubmitted, /Gate 验收：未提交/)
+  const c = buildTaskContract({ goal: 'Gate UI missing evidence', category: 'feature' })
+  row.projectionValues.coachTask = { contract: coachRecordOf(c).contract, review: reviewTaskContract(c, []) }
+  const failed = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+  assert.match(failed, /Gate 验收：失败/)
+  assert.match(failed, /证据：未提交与该 Gate 对应的证据/)
+})
+
+test('client rejects mismatching ID or full contract hash instead of showing pass', () => {
+  for (const field of ['contractId', 'contractHash']) {
+    const row = gateReviewRow()
+    row.projectionValues.coachTask.review[field] = 'mismatch'
+    const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+    assert.match(page, /Gate 验收：无效/)
+    assert.match(page, /报告与当前契约 ID 或完整性哈希不匹配/)
+    assert.doesNotMatch(page, /fixture proof/)
+    assert.doesNotMatch(page, /Gate 验收：通过/)
+  }
+})
+
+test('projection rejection is visible as invalid with its error', () => {
+  const row = gateReviewRow()
+  row.projectionValues.coachTask.review = null
+  row.projectionValues.coachTask.reviewIssue = 'Gate 报告与当前完整契约哈希不匹配'
+  const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+  assert.match(page, /Gate 验收：无效/)
+  assert.match(page, /错误：Gate 报告与当前完整契约哈希不匹配/)
 })

@@ -1,0 +1,139 @@
+// Offline regression fixtures, NOT product acceptance evidence.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { apply, buildTaskContract, coachRecordOf, coachRecordLine, reviewTaskContract, applyCoachSessionEvent, coachTaskSchema } from '../lib/index.js'
+
+const contract = (acceptance = ['fixture criterion']) => buildTaskContract({ goal: 'Gate persistence fixture', category: 'feature', acceptance })
+const evidence = (c, status = 'pass') => c.gates.map(g => ({ gateId: g.id, status, note: 'Offline regression fixture', evidenceRef: 'fixture://evidence', source: 'fixture source', command: 'fixture command' }))
+const event = (seq, record, meta = true) => ({ type: 'tool/result', seq, data: meta ? { meta: { coachRecord: record }, message: { content: [{ type: 'text', text: 'truncated text' }] } } : { message: { content: [{ type: 'text', text: coachRecordLine(record) }] } } })
+const init = c => applyCoachSessionEvent(null, event(1, coachRecordOf(c)))
+const save = (state, c, e = evidence(c), seq = 2, meta = true) => applyCoachSessionEvent(state, event(seq, { kind: 'gate-review', report: reviewTaskContract(c, e) }, meta))
+
+for (const meta of [true, false]) test(`Gate report persists through ${meta ? 'meta with truncated text' : 'text fallback'} and replay`, () => {
+  const c = contract()
+  const first = event(1, coachRecordOf(c), meta)
+  const second = event(2, { kind: 'gate-review', report: reviewTaskContract(c, evidence(c)) }, meta)
+  const state = [first, second].reduce(applyCoachSessionEvent, null)
+  assert.equal(state.review.status, 'pass')
+  assert.equal(state.review.contractHash, c.integrity.hash)
+  assert.equal(state.review.results[0].evidenceRef, 'fixture://evidence')
+  assert.equal(state.review.results[0].source, 'fixture source')
+  assert.equal(state.review.results[0].command, 'fixture command')
+  assert.equal(state.diagnostics.channel, meta ? 'meta' : 'text')
+  assert.ok(coachTaskSchema.safeParse(state).success)
+  assert.deepEqual([first, second].reduce(applyCoachSessionEvent, null), state)
+})
+
+test('real registered Gate tool emits schema-valid record and presentationMeta', async () => {
+  const tools = new Map()
+  const dispose = apply({ tools: { register(tool) { tools.set(tool.name, tool); return () => {} } } })
+  const c = contract()
+  const tool = tools.get('coach_gate_review')
+  const value = await tool.execute({ contract: c, evidence: evidence(c) })
+  assert.ok(tool.output.schema.required.includes('coachRecord'))
+  assert.equal(value.coachRecord.kind, 'gate-review')
+  assert.equal(value.report.contractHash, c.integrity.hash)
+  assert.match(value.text, /COACH-RECORD /)
+  const state = applyCoachSessionEvent(init(c), { type: 'tool/result', seq: 2, data: { meta: tool.output.presentationMeta({}, value) } })
+  assert.equal(state.review.status, 'pass')
+  dispose()
+})
+
+test('different contract ID is rejected instead of applied', () => {
+  const c = contract()
+  const other = buildTaskContract({ goal: 'Other contract', category: 'feature' })
+  const state = save(init(c), other)
+  assert.equal(state.review, null)
+  assert.match(state.reviewIssue, /契约 ID/)
+  assert.equal(state.contract.id, c.id)
+})
+
+test('same ID with different acceptance/hash cannot reuse an old report', () => {
+  const old = contract(['old criterion'])
+  const current = contract(['new criterion'])
+  assert.equal(old.id, current.id)
+  assert.notEqual(old.integrity.hash, current.integrity.hash)
+  const state = save(init(current), old)
+  assert.equal(state.review, null)
+  assert.match(state.reviewIssue, /哈希/)
+})
+
+test('contract replacement clears report; identical contract keeps it', () => {
+  const c = contract()
+  const good = save(init(c), c)
+  const same = applyCoachSessionEvent(good, event(3, coachRecordOf(c)))
+  assert.equal(same.review.status, 'pass')
+  const changed = applyCoachSessionEvent(same, event(4, coachRecordOf(contract(['changed']))))
+  assert.equal(changed.review, null)
+  assert.equal(changed.reviewIssue, null)
+})
+
+test('missing evidence persists as failure, not unsubmitted or pass', () => {
+  const c = contract()
+  const state = save(init(c), c, [])
+  assert.equal(state.review.status, 'fail')
+  assert.equal(state.review.passed, 0)
+  assert.ok(state.review.results.every(r => r.status === 'fail'))
+  assert.match(state.review.results[0].evidence, /未提交/)
+})
+
+test('unknown evidence status and corrupt contract persist as invalid', () => {
+  const c = contract()
+  assert.equal(save(init(c), c, evidence(c, 'maybe')).review.status, 'invalid')
+  const corrupt = { ...c, gates: c.gates.slice(0, 1) }
+  const state = save(init(c), corrupt, evidence(corrupt))
+  assert.equal(state.review.status, 'invalid')
+  assert.ok(state.review.errors.length)
+})
+
+test('blocked evidence persists as blocked with its reason', () => {
+  const c = contract()
+  const e = evidence(c)
+  e[0] = { ...e[0], status: 'blocked', note: 'Fixture environment unavailable' }
+  const state = save(init(c), c, e)
+  assert.equal(state.review.status, 'blocked')
+  assert.equal(state.review.results[0].evidence, 'Fixture environment unavailable')
+})
+
+test('legacy contract without full hash cannot receive a passing report', () => {
+  const c = contract()
+  const record = coachRecordOf(c)
+  delete record.contract.contractHash
+  const state = save(applyCoachSessionEvent(null, event(1, record)), c)
+  assert.equal(state.review, null)
+  assert.match(state.reviewIssue, /旧契约需重新生成/)
+})
+
+test('report before a contract does not invent one', () => {
+  const c = contract()
+  const state = save(null, c)
+  assert.equal(state.contract, null)
+  assert.equal(state.review, null)
+  assert.match(state.reviewIssue, /契约 ID/)
+})
+
+test('missing Gate, duplicated Gate and pass without citation are rejected', () => {
+  const c = contract()
+  for (const mutate of [
+    report => { report.results.pop() },
+    report => { report.results[1] = { ...report.results[0] } },
+    report => { Object.assign(report.results[0], { evidenceRef: '', source: '', command: '' }) },
+  ]) {
+    const report = reviewTaskContract(c, evidence(c))
+    mutate(report)
+    const state = applyCoachSessionEvent(init(c), event(2, { kind: 'gate-review', report }))
+    assert.equal(state.review, null)
+    assert.ok(state.reviewIssue)
+  }
+})
+
+test('contradictory summary is rejected, unrelated traffic retains the report', () => {
+  const c = contract()
+  const report = reviewTaskContract(c, evidence(c))
+  report.passed = 0
+  const bad = applyCoachSessionEvent(init(c), event(2, { kind: 'gate-review', report }))
+  assert.match(bad.reviewIssue, /汇总/)
+  const good = save(init(c), c)
+  const next = applyCoachSessionEvent(good, { type: 'tool/result', seq: 3, data: { message: { content: [{ type: 'text', text: 'ordinary traffic' }] } } })
+  assert.deepEqual(next.review, good.review)
+})
