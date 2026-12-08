@@ -363,3 +363,21 @@ test('the report states what it actually read from the projection', () => {
   assert.match(empty, /竞技 无/)
   assert.match(empty, /抉择 0 条/)
 })
+test('the session goal is read from the real projection shape', () => {
+  // The wire value is {goal:{objective}}: reading only `goal.objective` left the
+  // report titled with the session name instead of the goal.
+  const shapes = [
+    { goal: { goal: { objective: '形状一：wire 视图' } } },
+    { goal: { current: { goal: { objective: '形状二：宿主状态' } } } },
+    { goal: { objective: '形状三：扁平' } },
+    { goal: '形状四：直接字符串' },
+  ]
+  for (const shape of shapes) {
+    const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, ...shape } }
+    const facts = hooks().sessionFacts(row)
+    assert.ok(facts.goal.startsWith('形状'), `expected a goal for ${JSON.stringify(shape)}, got "${facts.goal}"`)
+  }
+  // No goal at all must yield an empty string, not "[object Object]".
+  const none = hooks().sessionFacts({ ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, goal: null } })
+  assert.equal(none.goal, '')
+})

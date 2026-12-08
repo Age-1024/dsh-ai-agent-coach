@@ -105,9 +105,20 @@ window.__ModuleLoader__.load({
     function sessionFacts(row) {
       const values = row?.projectionValues
       const todos = values?.todos
-      // The wire view of `goal` is the current goal object, but a Host that
-      // forwards its raw state wraps it as `{ current }`; accept both.
-      const goal = values?.goal?.current?.objective || values?.goal?.objective
+      // The `goal` projection's wire value is `{ goal: { objective, … }, roundsStarted, … }`,
+      // while a raw Host state wraps that one more level. Walking down instead of
+      // guessing the exact depth is what makes this survive either shape.
+      const objectiveOf = (value) => {
+        let node = value
+        for (let depth = 0; depth < 5 && node; depth += 1) {
+          if (typeof node === 'string') return node.trim()
+          if (typeof node !== 'object') return ''
+          if (typeof node.objective === 'string' && node.objective.trim()) return node.objective.trim()
+          node = node.goal ?? node.current
+        }
+        return ''
+      }
+      const goal = objectiveOf(values?.goal)
       const coach = values?.coachTask && typeof values.coachTask === 'object' ? values.coachTask : null
       const listed = Array.isArray(todos) ? todos.filter((item) => item && typeof item === 'object' && cleanStepText(item.content)) : null
       const progress = listed
