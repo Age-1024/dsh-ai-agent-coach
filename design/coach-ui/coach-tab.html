@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta name="dsh-design" content="dshplugin 1280x800">
+<title>教练标签 · AI 教练</title>
+<link rel="stylesheet" href="dsh-shell.css">
+<!-- 外框（DSH 插件 · 右侧栏面板）：只改 data-slot 里面，别动外框的结构、文字和 dsh-shell.css -->
+<style>
+  [data-slot="main"]{--c-muted:color-mix(in oklch,var(--dsh-fg) 68%,var(--dsh-card));--c-accent-ink:color-mix(in oklch,var(--dsh-accent) 78%,var(--dsh-fg))}[data-slot="main"] .ct{padding:16px 16px 20px;display:grid;gap:12px}
+  [data-slot="main"] .ct-head{padding-bottom:10px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .ct-head h2{margin:0;font-size:15px;font-weight:650}
+  [data-slot="main"] .ct-goal{margin:6px 0 0;font-size:12px;color:var(--c-muted);line-height:1.5}
+  [data-slot="main"] .ct-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  [data-slot="main"] .ct-stat{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-sm);background:var(--dsh-hover);padding:8px;display:grid;gap:3px}
+  [data-slot="main"] .ct-stat small{font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .ct-stat strong{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  [data-slot="main"] .ct-guide{border:1px solid var(--dsh-line);border-left:3px solid var(--c-accent-ink);border-radius:var(--dsh-radius-sm);background:var(--dsh-hover);padding:10px 12px;display:grid;gap:6px}
+  [data-slot="main"] .ct-guide small{font-size:12px;color:var(--c-muted);letter-spacing:.06em}
+  [data-slot="main"] .ct-step{margin:0;font-size:13px;font-weight:600;line-height:1.4}
+  [data-slot="main"] .ct-hint{margin:0;font-size:12px;color:var(--c-muted);line-height:1.5}
+  [data-slot="main"] .ct-btn{justify-self:start;height:28px;padding:0 10px;border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-sm);background:var(--dsh-card);color:var(--dsh-fg);font-size:12px;cursor:pointer}
+  [data-slot="main"] .ct-list{display:grid}
+  [data-slot="main"] .ct-item{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .ct-item:last-child{border-bottom:0}
+  [data-slot="main"] .ct-idx{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;border:1px solid var(--dsh-line);font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .ct-item[data-state="completed"] .ct-idx{border-color:var(--c-accent-ink);color:var(--c-accent-ink)}
+  [data-slot="main"] .ct-item[data-state="in_progress"] .ct-idx{border-color:var(--c-accent-ink);color:var(--c-accent-ink);font-weight:700}
+  [data-slot="main"] .ct-item[data-state="completed"] .ct-name{color:var(--c-muted)}
+  [data-slot="main"] .ct-name{display:block;font-size:12px;line-height:1.4}
+  [data-slot="main"] .ct-sub{display:block;font-size:12px;line-height:1.4;color:var(--c-muted)}
+  [data-slot="main"] .ct-rule{padding:8px 10px;border-radius:var(--dsh-radius-sm);background:var(--dsh-hover);font-size:12px;color:var(--c-muted);line-height:1.6}
+  [data-slot="main"] .ct-foot{font-size:12px;color:var(--c-muted);word-break:break-all}
+</style></head>
+<body>
+<div class="dsh-app" data-frame="dsh/panel">
+  <aside class="dsh-side">
+    <div class="dsh-brand"><div class="dsh-logo">deepseek<span class="dsh-logo-tag">HARNESS</span></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></div></div>
+    <div class="dsh-new"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>新会话</div>
+    <nav class="dsh-nav">
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3 3-3 3-3-3zM18.5 9l3 3-3 3-3-3zM5.5 9l3 3-3 3-3-3zM12 15.5l3 3-3 3-3-3z"/></svg>插件</div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自动化任务</div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="3"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>更多</div>
+    </nav>
+    <div class="dsh-sec">工作区<div class="dsh-sec-acts"><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div></div></div>
+    <div class="dsh-row"><span class="dsh-folder"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>我的项目</div>
+    <div class="dsh-sess on">整理会议记录<span class="dsh-time">2 小时</span></div>
+    <div class="dsh-sess">新会话</div>
+    <div class="dsh-acct"><div class="dsh-avatar">我</div>我的账号</div>
+  </aside>
+  <main class="dsh-main">
+    <header class="dsh-head">
+      <div class="dsh-crumbs">整理会议记录<span class="dsh-mode">标准模式<svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+      <div class="dsh-utils"><div class="dsh-iconbtn on"><span data-slot="button-icon">✦</span></div><div class="dsh-split"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></div></div>
+      <div class="dsh-iconbtn dsh-corner"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></div>
+      <div class="dsh-tabs" role="tablist"><div class="dsh-tab on">对话</div><div class="dsh-tab">轨迹</div></div>
+    </header>
+    <div class="dsh-chat">
+      <div class="dsh-msg-me">帮我把这周的会议记录整理成一页</div>
+      <div class="dsh-msg-ai"><p>好的，我先读一下会议记录，再按议题归类。</p><p>整理好了，放在「会议纪要.md」。</p></div>
+    </div>
+    <div class="dsh-composer">
+      <div class="dsh-ph">描述你想要构建的内容，/ 调用指令，@ 文件或对话</div>
+      <div class="dsh-cbar"><div class="dsh-cl"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="dsh-mode"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>工作区内修改<svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div><div class="dsh-cr">DeepSeek V4.1 Flash<div class="dsh-send"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div></div></div>
+    </div>
+  </main>
+  <aside class="dsh-right">
+    <div class="dsh-rtabs"><div class="dsh-rtab"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>开始</div><div class="dsh-rtab on"><span data-slot="panel-title">AI 教练</span></div></div>
+    <div data-slot="main">
+      <div class="ct">
+        <div class="ct-head">
+          <h2>当前会话任务</h2>
+          <p class="ct-goal">测试并且验证 ai 教 ai，加进化竞技功能</p>
+        </div>
+
+        <div class="ct-stats">
+          <div class="ct-stat"><small>本轮待办</small><strong>3/5</strong></div>
+          <div class="ct-stat"><small>会话状态</small><strong>最近报告：运行中</strong></div>
+          <div class="ct-stat"><small>独立验收</small><strong>未开始</strong></div>
+        </div>
+
+        <div class="ct-guide">
+          <small>教练建议的下一步</small>
+          <p class="ct-step">运行完整验证、真实 UI 检查并提交推送</p>
+          <p class="ct-hint">这是它当前报告的进行中步骤；可以让它继续，或要求先给出该步骤的验收证据</p>
+          <button class="ct-btn">写入输入框（不自动发送）</button>
+        </div>
+
+        <div class="ct-list">
+          <div class="ct-item" data-state="completed"><span class="ct-idx">✓</span><div><span class="ct-name">调查会话与竞技现状，形成契约</span><span class="ct-sub">AI 报告：已完成，待独立验收</span></div></div>
+          <div class="ct-item" data-state="completed"><span class="ct-idx">✓</span><div><span class="ct-name">实现会话与任务一对一关联</span><span class="ct-sub">AI 报告：已完成，待独立验收</span></div></div>
+          <div class="ct-item" data-state="completed"><span class="ct-idx">✓</span><div><span class="ct-name">修复顶栏按钮点击无反应</span><span class="ct-sub">AI 报告：已完成，待独立验收</span></div></div>
+          <div class="ct-item" data-state="in_progress"><span class="ct-idx">4</span><div><span class="ct-name">运行完整验证、真实 UI 检查并提交推送</span><span class="ct-sub">AI 报告：进行中</span></div></div>
+          <div class="ct-item" data-state="pending"><span class="ct-idx">5</span><div><span class="ct-name">双会话隔离与刷新恢复的界面核验</span><span class="ct-sub">AI 报告：待开始</span></div></div>
+        </div>
+
+        <div class="ct-rule">进度来自本会话的待办记录，是 AI 自报，不等于验收通过。建议只是提示，写入输入框后仍需你确认发送；独立评审尚未接入。</div>
+        <div class="ct-foot">Session session-2e81571d-8823-4c03-95e4-6ffb3d48b969</div>
+      </div>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

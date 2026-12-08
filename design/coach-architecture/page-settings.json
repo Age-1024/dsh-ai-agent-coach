@@ -1,0 +1,11 @@
+{
+  "screens": {
+    "architecture.html": {
+      "original": {
+        "kind": "diagram",
+        "size": "1600x1100"
+      }
+    }
+  },
+  "format": "dsh-design-studio/page-settings@1"
+}

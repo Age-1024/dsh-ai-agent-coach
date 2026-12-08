@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta name="dsh-design" content="dshplugin 1280x800">
+<title>会话总览 · AI 教练</title>
+<link rel="stylesheet" href="dsh-shell.css">
+<!-- 外框（DSH 插件 · 左侧栏入口）：只改 data-slot 里面，别动外框的结构、文字和 dsh-shell.css -->
+<style>
+  /* 只作用于插件自己的槽位与标记 */
+  .dsh-row .c-mark{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:4px;font-size:12px;line-height:1;font-weight:800}
+  [data-slot="main"]{--c-muted:color-mix(in oklch,var(--dsh-fg) 68%,var(--dsh-card));--c-accent-ink:color-mix(in oklch,var(--dsh-accent) 78%,var(--dsh-fg))}[data-slot="main"] .coach{padding:26px 30px;display:grid;gap:14px;max-width:1180px}
+  [data-slot="main"] .coach-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .coach-kicker{font-size:12px;letter-spacing:.16em;font-weight:750;color:var(--c-accent-ink)}
+  [data-slot="main"] .coach-title{margin:3px 0 0;font-size:19px;font-weight:680;letter-spacing:-.02em}
+  [data-slot="main"] .coach-btn{height:30px;padding:0 12px;border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-sm);background:transparent;color:var(--dsh-fg);font-size:12px;cursor:pointer}
+  [data-slot="main"] .coach-btn.primary{background:var(--dsh-btn);border-color:var(--dsh-btn);color:var(--dsh-btn-fg);font-weight:650}
+  [data-slot="main"] .coach-btn:disabled{opacity:.5;cursor:not-allowed}
+  [data-slot="main"] .coach-note{margin:0;color:var(--c-muted);font-size:12px;line-height:1.6}
+  [data-slot="main"] .coach-note.small{font-size:12px}
+  [data-slot="main"] .coach-panel{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-lg);background:var(--dsh-card);overflow:hidden}
+  [data-slot="main"] .coach-panel-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .coach-panel-head h2{margin:0;font-size:12px;font-weight:650}
+  [data-slot="main"] .coach-panel-head span{color:var(--c-muted);font-size:12px}
+  [data-slot="main"] .coach-list{display:grid;gap:4px;padding:8px}
+  [data-slot="main"] .coach-row{display:grid;gap:6px;text-align:left;padding:10px;border:1px solid transparent;border-radius:var(--dsh-radius-sm);background:transparent;color:inherit;cursor:pointer}
+  [data-slot="main"] .coach-row:hover{background:var(--dsh-hover);border-color:var(--dsh-line)}
+  [data-slot="main"] .coach-row-top{display:flex;align-items:baseline;gap:8px}
+  [data-slot="main"] .coach-row-title{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  [data-slot="main"] .coach-row-tag{margin-left:auto;flex:none;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .coach-row-sum{display:flex;gap:12px;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .coach-row-sum .doing{color:var(--c-accent-ink)}
+</style></head>
+<body>
+<div class="dsh-app" data-frame="dsh/sidebar">
+  <aside class="dsh-side">
+    <div class="dsh-brand"><div class="dsh-logo">deepseek<span class="dsh-logo-tag">HARNESS</span></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></div></div>
+    <div class="dsh-new"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>新会话</div>
+    <nav class="dsh-nav">
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3 3-3 3-3-3zM18.5 9l3 3-3 3-3-3zM5.5 9l3 3-3 3-3-3zM12 15.5l3 3-3 3-3-3z"/></svg>插件</div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自动化任务</div>
+      <div class="dsh-row on"><span data-slot="entry-icon"><span class="c-mark">✦</span></span><span data-slot="entry-label">AI 教练</span></div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="3"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>更多</div>
+    </nav>
+    <div class="dsh-sec">工作区<div class="dsh-sec-acts"><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div></div></div>
+    <div class="dsh-row"><span class="dsh-folder"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>我的项目</div>
+    <div class="dsh-sess">整理会议记录<span class="dsh-time">2 小时</span></div>
+    <div class="dsh-sess">新会话</div>
+    <div class="dsh-acct"><div class="dsh-avatar">我</div>我的账号</div>
+  </aside>
+  <main class="dsh-main">
+    <div class="dsh-bar"><div class="dsh-iconbtn dsh-corner"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></div></div>
+    <div data-slot="main">
+      <div class="coach">
+      <header class="coach-head">
+        <div>
+          <div class="coach-kicker">SESSION OVERVIEW</div>
+          <h1 class="coach-title">AI 教练 · 会话总览</h1>
+        </div>
+        <button class="coach-btn primary">新建会话</button>
+      </header>
+
+      <p class="coach-note">一个会话对应一个任务。进度是该会话 AI 本轮自报的待办，不等于独立验收；侧栏会据此给出下一步建议，独立验收与真实竞技仍在接入。</p>
+
+      <section class="coach-panel">
+        <div class="coach-panel-head"><h2>会话任务</h2><span>41 个</span></div>
+        <div class="coach-list">
+          <button class="coach-row">
+            <div class="coach-row-top"><span class="coach-row-title">测试并验证 AI 教练进化竞技功能</span><span class="coach-row-tag">最近报告：运行中</span></div>
+            <div class="coach-row-sum"><span>本轮待办 3/5</span><span class="doing">进行中：运行完整验证、真实 UI 检查并提交推送</span><span>独立验收：未开始</span></div>
+          </button>
+          <button class="coach-row">
+            <div class="coach-row-top"><span class="coach-row-title">验证 AI 教练与进化竞技</span><span class="coach-row-tag">最近报告：空闲</span></div>
+            <div class="coach-row-sum"><span>本轮待办 4/4</span><span>独立验收：未开始</span></div>
+          </button>
+          <button class="coach-row">
+            <div class="coach-row-top"><span class="coach-row-title">git clone --branch my_age https://github</span><span class="coach-row-tag">最近报告：空闲</span></div>
+            <div class="coach-row-sum"><span>本轮未列出待办</span><span>独立验收：未开始</span></div>
+          </button>
+          <button class="coach-row">
+            <div class="coach-row-top"><span class="coach-row-title">请为我们开发一个「内网 Git…</span><span class="coach-row-tag">最近报告：空闲</span></div>
+            <div class="coach-row-sum"><span>本轮未列出待办</span><span>独立验收：未开始</span></div>
+          </button>
+          <button class="coach-row">
+            <div class="coach-row-top"><span class="coach-row-title">社交应用注册与资源池</span><span class="coach-row-tag">等待输入</span></div>
+            <div class="coach-row-sum"><span>待办未加载</span><span>独立验收：未开始</span></div>
+          </button>
+        </div>
+      </section>
+
+      <p class="coach-note small">「本轮未列出待办」表示 AI 本轮没有记录步骤，「待办未加载」表示该会话的进度数据尚未同步。验收通过只会来自独立评审。真实竞技尚未接入。</p>
+    </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

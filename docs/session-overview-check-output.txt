@@ -1,0 +1,103 @@
+﻿Command: npm run check
+v24.13.0
+
+> dsh-ai-agent-coach@0.8.0 check
+> npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs && node docs/verification-check.mjs
+
+
+> dsh-ai-agent-coach@0.8.0 smoke
+> node scripts/smoke.mjs
+
+{
+  "ok": true,
+  "package": "dsh-ai-agent-coach",
+  "version": "0.8.0",
+  "contractId": "coach-feature-增加健康检查接口",
+  "gateScore": 100
+}
+✔ every slot registers, renders and its handlers run without a missing helper (3.3612ms)
+✔ overview shows one row per user session with the Host-reported progress of that session (1.3374ms)
+✔ archived, non-current blank and subagent sessions are not listed as tasks (0.808ms)
+✔ clicking a row opens exactly that session (0.1895ms)
+✔ coach entry points exist for user sessions and are absent otherwise (0.4177ms)
+✔ coach sidebar distinguishes unloaded from "no steps listed" (0.2509ms)
+✔ without Host hooks or services the panel degrades instead of crashing (0.1917ms)
+✔ the plugin keeps no session state of its own and mounts nothing in the composer (0.177ms)
+✔ no code path submits input, writes a draft or stores local state (0.1591ms)
+✔ identity is stable and session-isolated; child or missing id omitted (1.1552ms)
+✔ only own user content sets goal, never inherited or legacy injected text (0.1257ms)
+✔ durable todo/write updates the report, never claims independent verification (0.2652ms)
+✔ successful call without durable todo/write is not treated as progress (0.0944ms)
+✔ interleaved calls do not override the last durable todo state (0.2385ms)
+✔ todo lifecycle resets at turn start and accepts an empty committed list (0.1716ms)
+✔ invalid todo data and detached views fail closed (0.1905ms)
+✔ replacement redacts the former goal until surface reconstruction (0.1947ms)
+✔ special call ids cannot alias object prototype (0.1632ms)
+✔ fold rejects invalid, duplicate, missing and out-of-order events (0.2809ms)
+✔ turn status preserves real failure reason and does not mark acceptance (0.0988ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 388.5016
+{
+  "schema": "dsh-ai-agent-coach/verification/v2",
+  "ok": true,
+  "node": "v24.13.0",
+  "results": [
+    {
+      "name": "seven categories have stable templates",
+      "status": "pass"
+    },
+    {
+      "name": "all modes are metadata-valid",
+      "status": "pass"
+    },
+    {
+      "name": "valid evidence passes only with a reference",
+      "status": "pass"
+    },
+    {
+      "name": "missing evidence is invalid, not pass",
+      "status": "pass"
+    },
+    {
+      "name": "unknown status is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "duplicate contradictory evidence is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "edited Gate set fails contract integrity",
+      "status": "pass"
+    },
+    {
+      "name": "evolution arena retains elimination history",
+      "status": "pass"
+    },
+    {
+      "name": "unsafe automatic composer bootstrapping is disabled",
+      "status": "pass"
+    },
+    {
+      "name": "autonomous coach classifies and self-checks",
+      "status": "pass"
+    }
+  ],
+  "hashes": {
+    "lib/index.js": "428b3a960bb6021f22744c9f401f340282f72ee58d549a5cdf1d24d77b8b8886",
+    "lib/session-projection.js": "9b800bad630e3bb764d8aae5928c35078df4a19200612736a3ca3a22c6dfb66e",
+    "client/client.js": "f3b1dbf5019a35bab2aba12512fb25e14c759af86545afe486e8b1f846a3a8d0",
+    "package.json": "5ffe5950ab39963183d2b1380799706e8b7d4613a41bf914aa341c14e08102c6",
+    "scripts/smoke.mjs": "6b9fa8367670aa5308e7063d24bbe3e9d6397cb59e2aeaad0757ae63d7ea28d6",
+    "scripts/session-projection.test.mjs": "75b2d8afa89872bb3eccc87a39ff1989d2f1e085d6ef4dfec0e57982161c555f",
+    "scripts/client-render.test.mjs": "c9c54bc7ac9d9173eca428a3193e33d59cbb3d1d4388fd0986cb09d650b60a86",
+    "docs/verification-check.mjs": "2d1490959419d40f29ddacdeee7d9ed871833398f6e7cb9e8bc532deb1578574"
+  }
+}
+Exit code: 0

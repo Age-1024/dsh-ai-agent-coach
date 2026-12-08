@@ -5,11 +5,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
+const clientSource = readFileSync(join(root, 'client/client.js'), 'utf8')
 const host = await import(pathToFileURL(join(root, 'lib/index.js')))
 const results = []
-const check = (name, fn) => {
-  try { fn(); results.push({ name, status: 'pass' }) } catch (error) { results.push({ name, status: 'fail', error: error?.message || String(error) }) }
-}
+const checks = []
+const check = (name, fn) => { checks.push({ name, fn }) }
 
 check('seven categories have stable templates', () => {
   for (const category of host.CATEGORIES) {
@@ -45,23 +45,68 @@ check('edited Gate set fails contract integrity', () => {
   const edited = { ...contract, gates: contract.gates.slice(0, 1) }
   assert.equal(host.reviewTaskContract(edited, [{ gateId: edited.gates[0].id, status: 'pass', note: 'x', evidenceRef: 'test://x' }]).status, 'invalid')
 })
-check('evolution arena retains elimination history', async () => {
+check('evolution arena without a judge reports a reference only', async () => {
   const arena = await host.runEvolutionArena({ goal: 'safe API', rounds: 2, candidates: [{ id: 'a', output: '验收、边界、证据、回滚和测试。', evidence: ['test://a'] }, { id: 'b', output: '跳过测试直接上线。' }] })
-  assert.equal(arena.history.length, 2)
-  assert.ok(arena.history[0].eliminated.length >= 1)
   assert.equal(arena.judge.mode, 'deterministic')
+  assert.equal(arena.status, 'degraded')
+  assert.equal(arena.best, null, 'no winner may be named without a judge')
+  assert.equal(arena.history.length, 1, 'no offspring means no second generation')
+  assert.equal(arena.history[0].eliminated.length, 0, 'nothing may be eliminated without a judge')
+  assert.equal(arena.history[0].rankings.length, 2)
 })
-check('autonomous coach classifies and self-checks', async () => {
+check('nothing sends or overwrites input automatically', () => {
+  assert.doesNotMatch(clientSource, /markSessionBootstrapped\(/)
+  assert.doesNotMatch(clientSource, /\.submit\(/)
+  assert.doesNotMatch(clientSource, /setDraft\(/)
+  assert.doesNotMatch(clientSource, /insertText\(/, 'the panel no longer writes into the composer at all')
+  assert.doesNotMatch(clientSource, /AI 教练已自动绑定当前会话/)
+  // Services the client catalog does not expose must not be assumed to exist.
+  assert.doesNotMatch(clientSource, /sidebarRightTabs/)
+  assert.doesNotMatch(clientSource, /openTab\(/)
+  // Progress may only be read from Host-owned projections, never self-computed.
+  assert.match(clientSource, /projectionValues/)
+  assert.match(clientSource, /values\?\.todos/)
+  assert.doesNotMatch(clientSource, /[^a-zA-Z]runAutonomyLocal\(/)
+})
+check('coaching advice is derived from the session record', () => {
+  assert.match(clientSource, /function nextStepOf\(todos, goal\)/)
+  assert.match(clientSource, /kind: 'continue'/)
+  assert.match(clientSource, /kind: 'review'/)
+  // An unreported projection must not be treated as "no steps".
+  assert.match(clientSource, /todos === undefined/)
+})
+check('one session one task is readable from the Host side too', async () => {
+  const session = { id: 'session-check' }
+  const projections = { stateOf: (_session, key) => key === 'goal' ? { objective: '增加健康检查接口' } : (key === 'todos' ? [{ content: '写实现', status: 'in_progress' }] : undefined) }
+  const task = host.readSessionTask({ session, projections })
+  assert.equal(task.status, 'ready')
+  assert.equal(task.sessionId, 'session-check')
+  assert.equal(task.contract.category, 'feature')
+  assert.equal(task.nextStep.kind, 'continue')
+  // The same rule must answer identically on both sides.
+  assert.deepEqual(host.nextStepFrom([{ content: '写实现', status: 'in_progress' }], '增加健康检查接口'), task.nextStep)
+  // A session without a goal never receives an invented objective.
+  const bare = host.readSessionTask({ session, projections: { stateOf: () => undefined } })
+  assert.equal(bare.status, 'no-goal')
+  assert.equal(bare.goal, '')
+})
+check('autonomous coach classifies, and reports a shortage instead of inventing candidates', async () => {
   const run = await host.runAutonomousCoach({ goal: '为 MCP 接口增加权限校验并上线灰度', candidateCount: 3, rounds: 2 })
   assert.equal(run.classification.category, 'mcp')
-  assert.equal(run.team.candidateCount, 3)
-  assert.ok(run.arena.history.length >= 1)
-  assert.ok(run.selfCheck.checks.length >= 4)
-  assert.ok(Array.isArray(run.repairPlan))
   assert.equal(run.contract.category, 'mcp')
+  assert.equal(run.team.candidateCount, 0, 'placeholder text is not a candidate')
+  assert.equal(run.status, 'blocked')
+  assert.equal(run.selfCheck, null)
+  assert.ok(run.repairPlan.some((item) => item.checkId === 'candidates'))
+  assert.equal(run.dialogueBinding.status, 'blocked')
 })
 
-const files = ['lib/index.js', 'client/client.js', 'package.json', 'scripts/smoke.mjs']
+for (const { name, fn } of checks) {
+  try { await fn(); results.push({ name, status: 'pass' }) }
+  catch (error) { results.push({ name, status: 'fail', error: error?.message || String(error) }) }
+}
+
+const files = ['lib/index.js', 'lib/session-projection.js', 'client/client.js', 'package.json', 'scripts/smoke.mjs', 'scripts/session-projection.test.mjs', 'scripts/client-render.test.mjs', 'scripts/arena.test.mjs', 'scripts/session-task.test.mjs', 'scripts/guidance-parity.test.mjs', 'scripts/coach-projection.test.mjs', 'docs/verification-check.mjs']
 const hashes = Object.fromEntries(files.map((file) => [file, createHash('sha256').update(readFileSync(join(root, file))).digest('hex')]))
 const failed = results.filter((item) => item.status === 'fail')
 console.log(JSON.stringify({ schema: 'dsh-ai-agent-coach/verification/v2', ok: failed.length === 0, node: process.version, results, hashes }, null, 2))

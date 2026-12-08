@@ -1,0 +1,77 @@
+﻿=== git status --short ===
+ M client/client.js
+ M docs/verification-check.mjs
+?? docs/session-coach-baseline-output.txt
+?? docs/session-coach-contract.md
+=== node --version ===
+v24.13.0
+=== npm run check ===
+
+> dsh-ai-agent-coach@0.8.0 check
+> npm run smoke && node --check client/client.js && node docs/verification-check.mjs
+
+
+> dsh-ai-agent-coach@0.8.0 smoke
+> node scripts/smoke.mjs
+
+{
+  "ok": true,
+  "package": "dsh-ai-agent-coach",
+  "version": "0.8.0",
+  "contractId": "coach-feature-增加健康检查接口",
+  "gateScore": 100
+}
+{
+  "schema": "dsh-ai-agent-coach/verification/v2",
+  "ok": true,
+  "node": "v24.13.0",
+  "results": [
+    {
+      "name": "seven categories have stable templates",
+      "status": "pass"
+    },
+    {
+      "name": "all modes are metadata-valid",
+      "status": "pass"
+    },
+    {
+      "name": "valid evidence passes only with a reference",
+      "status": "pass"
+    },
+    {
+      "name": "missing evidence is invalid, not pass",
+      "status": "pass"
+    },
+    {
+      "name": "unknown status is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "duplicate contradictory evidence is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "edited Gate set fails contract integrity",
+      "status": "pass"
+    },
+    {
+      "name": "evolution arena retains elimination history",
+      "status": "pass"
+    },
+    {
+      "name": "client session coach auto-binds and bootstraps",
+      "status": "pass"
+    },
+    {
+      "name": "autonomous coach classifies and self-checks",
+      "status": "pass"
+    }
+  ],
+  "hashes": {
+    "lib/index.js": "428b3a960bb6021f22744c9f401f340282f72ee58d549a5cdf1d24d77b8b8886",
+    "client/client.js": "b297cae6ae2c63eb3247cf6e32c9fb8dd1ca6d2a32fcc51f697b997aff96b5b9",
+    "package.json": "d4a8d0fd50d31b3c4aed08b430dc6bdfa8fedf988558c711d661a279f49ba252",
+    "scripts/smoke.mjs": "6b9fa8367670aa5308e7063d24bbe3e9d6397cb59e2aeaad0757ae63d7ea28d6"
+  }
+}
+=== exit code: 0 ===

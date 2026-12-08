@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta name="dsh-design" content="dshplugin 1280x800">
+<title>人工评判与选拔 · AI 教练</title>
+<link rel="stylesheet" href="dsh-shell.css">
+<!-- 外框（DSH 插件 · 左侧栏入口）：只改 data-slot 里面，别动外框的结构、文字和 dsh-shell.css -->
+<style>
+  [data-slot="main"]{--c-muted:color-mix(in oklch,var(--dsh-fg) 68%,var(--dsh-card));--c-ink:color-mix(in oklch,var(--dsh-accent) 78%,var(--dsh-fg))}
+  .dsh-row .c-mark{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:4px;font-size:12px;line-height:1;font-weight:800}
+  [data-slot="main"] .jg{padding:24px 30px 30px;display:grid;gap:16px;max-width:1120px}
+  [data-slot="main"] .jg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .jg-kicker{font-size:12px;letter-spacing:.16em;font-weight:750;color:var(--c-ink)}
+  [data-slot="main"] .jg-title{margin:4px 0 0;font-size:20px;font-weight:680;letter-spacing:-.02em}
+  [data-slot="main"] .jg-sub{margin:6px 0 0;font-size:12px;color:var(--c-muted);line-height:1.7;max-width:760px}
+  [data-slot="main"] .btn{white-space:nowrap;flex:none;height:30px;padding:0 14px;border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-sm);background:transparent;color:var(--dsh-fg);font-size:12px;cursor:pointer}
+  [data-slot="main"] .btn.primary{background:var(--dsh-btn);border-color:var(--dsh-btn);color:var(--dsh-btn-fg);font-weight:650}
+  [data-slot="main"] .cands{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  [data-slot="main"] .cand{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-lg);padding:14px;display:grid;gap:10px;background:var(--dsh-card)}
+  [data-slot="main"] .cand[data-pick="1"]{border-color:var(--c-ink);box-shadow:0 0 0 1px var(--c-ink) inset}
+  [data-slot="main"] .cand-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  [data-slot="main"] .cand-top b{font-size:14px}
+  [data-slot="main"] .src{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--dsh-line);color:var(--c-muted)}
+  [data-slot="main"] .score{margin-left:auto;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .cand p{margin:0;font-size:12px;line-height:1.75}
+  [data-slot="main"] .dims{display:grid;gap:6px;padding-top:4px;border-top:1px solid var(--dsh-line)}
+  [data-slot="main"] .dim{display:grid;grid-template-columns:70px minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .bar{height:6px;border-radius:3px;background:var(--dsh-hover);overflow:hidden}
+  [data-slot="main"] .bar i{display:block;height:100%;background:var(--c-ink)}
+  [data-slot="main"] .acts{display:flex;gap:8px;flex-wrap:nowrap}
+  [data-slot="main"] .card{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-lg);background:var(--dsh-card);overflow:hidden}
+  [data-slot="main"] .card-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .card-head h2{margin:0;font-size:13px;font-weight:650}
+  [data-slot="main"] .card-head span{font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .card-body{padding:12px 14px;display:grid;gap:8px}
+  [data-slot="main"] .rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--dsh-line);font-size:12px}
+  [data-slot="main"] .rec:last-child{border-bottom:0}
+  [data-slot="main"] .rec b{font-weight:650}
+  [data-slot="main"] .rec span{color:var(--c-muted)}
+  [data-slot="main"] .note{font-size:12px;color:var(--c-muted);line-height:1.7}
+</style></head>
+<body>
+<div class="dsh-app" data-frame="dsh/sidebar">
+  <aside class="dsh-side">
+    <div class="dsh-brand"><div class="dsh-logo">deepseek<span class="dsh-logo-tag">HARNESS</span></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></div></div>
+    <div class="dsh-new"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>新会话</div>
+    <nav class="dsh-nav">
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3 3-3 3-3-3zM18.5 9l3 3-3 3-3-3zM5.5 9l3 3-3 3-3-3zM12 15.5l3 3-3 3-3-3z"/></svg>插件</div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自动化任务</div>
+      <div class="dsh-row on"><span data-slot="entry-icon"><span class="c-mark">✦</span></span><span data-slot="entry-label">AI 教练</span></div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="3"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>更多</div>
+    </nav>
+    <div class="dsh-sec">工作区<div class="dsh-sec-acts"><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div></div></div>
+    <div class="dsh-row"><span class="dsh-folder"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>我的项目</div>
+    <div class="dsh-sess">整理会议记录<span class="dsh-time">2 小时</span></div>
+    <div class="dsh-sess">新会话</div>
+    <div class="dsh-acct"><div class="dsh-avatar">我</div>我的账号</div>
+  </aside>
+  <main class="dsh-main">
+    <div class="dsh-bar"><div class="dsh-iconbtn dsh-corner"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></div></div>
+    <div data-slot="main">
+      <div class="jg">
+      <header class="jg-head">
+        <div>
+          <div class="jg-kicker">HUMAN JUDGE</div>
+          <h1 class="jg-title">人工评判与选拔</h1>
+          <p class="jg-sub">这次没有裁判模型给出有效评分，所以由你来当裁判。你选中的方案会被记为该会话的候选结论，但<b>不会自动执行</b>：落地仍要走实现、测试与独立 Gate。</p>
+        </div>
+        <div class="acts"><button class="btn">返回报告</button><button class="btn primary">记录我的选择</button></div>
+      </header>
+
+      <div class="cands">
+        <article class="cand" data-pick="1">
+          <div class="cand-top"><b>令牌优先方案</b><span class="src">调用方提供</span><span class="score">参考 56</span></div>
+          <p>签发带 exp 与 jti 的签名令牌；单次使用用 Redis SETNX 抢占 jti，成功才放行；过期或已用返回 410 并带 reason；审计记录 jti、时间、IP；Redis 不可用时失败关闭。</p>
+          <div class="dims">
+            <div class="dim"><span>正确性</span><span class="bar"><i style="width:82%"></i></span><span>82</span></div>
+            <div class="dim"><span>完整性</span><span class="bar"><i style="width:70%"></i></span><span>70</span></div>
+            <div class="dim"><span>证据</span><span class="bar"><i style="width:45%"></i></span><span>45</span></div>
+            <div class="dim"><span>安全</span><span class="bar"><i style="width:88%"></i></span><span>88</span></div>
+          </div>
+          <div class="acts"><button class="btn primary">选它</button><button class="btn">淘汰</button></div>
+        </article>
+
+        <article class="cand">
+          <div class="cand-top"><b>数据库行方案</b><span class="src">调用方提供</span><span class="score">参考 56</span></div>
+          <p>建 share_link 表；用 UPDATE … WHERE used_at IS NULL 的受影响行数判断首次使用，天然原子；应用层比较过期；审计另表；风险是热点行锁，时区统一 UTC。</p>
+          <div class="dims">
+            <div class="dim"><span>正确性</span><span class="bar"><i style="width:78%"></i></span><span>78</span></div>
+            <div class="dim"><span>完整性</span><span class="bar"><i style="width:74%"></i></span><span>74</span></div>
+            <div class="dim"><span>证据</span><span class="bar"><i style="width:40%"></i></span><span>40</span></div>
+            <div class="dim"><span>安全</span><span class="bar"><i style="width:80%"></i></span><span>80</span></div>
+          </div>
+          <div class="acts"><button class="btn">选它</button><button class="btn">淘汰</button></div>
+        </article>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><h2>评判记录</h2><span>会记入该会话，可追溯</span></div>
+        <div class="card-body">
+          <div class="rec"><div><b>令牌优先方案</b> · 由你选为候选结论</div><span>人工评判 · 刚刚</span></div>
+          <div class="rec"><div><b>数据库行方案</b> · 未被选中（未淘汰）</div><span>人工评判 · 刚刚</span></div>
+          <p class="note">记录里会区分「裁判模型评分」与「人工评判」，两者都不等于验收通过。竞技结论只是方向选择，不是可交付成品。</p>
+        </div>
+      </section>
+    </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

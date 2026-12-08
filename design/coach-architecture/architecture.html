@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="dsh-design" content="diagram 1600x1250">
+<title>架构图 · AI 教练与会话联动</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="diagram.css">
+<style>
+  /* 只覆盖间距、字号与图例，不改 diagram.css 的排版与连线 */
+  .dg-page { --dg-scale: 1.42; }
+  .dg.ar { --gx: 30px; }
+  .state { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px }
+  /* 12px 起步、颜色加深到 4.5:1 以上，白底可读 */
+  .state span { font:600 12px/1.2 var(--font-mono); padding:4px 8px; border-radius:4px; border:1px solid var(--color-line); color:var(--color-text) }
+  .state .ok { color: oklch(42% 0.11 150); border-color: color-mix(in oklch, oklch(42% 0.11 150) 45%, transparent) }
+  .state .warn { color: oklch(43% 0.11 65); border-color: color-mix(in oklch, oklch(43% 0.11 65) 45%, transparent) }
+  .state .no { color: oklch(45% 0.17 25); border-color: color-mix(in oklch, oklch(45% 0.17 25) 45%, transparent) }
+  .dg-legend .todo::before { background: transparent; border: 1px dashed var(--color-muted) }
+  /* 层名是短标签，不折行 */
+  .ar-name { white-space: nowrap; }
+  /* 主标题与「与」字标题统一到同一档，减少字号种类 */
+  .dg-head h1 { font-size: var(--text-2xl); }
+</style>
+</head>
+<body class="dg-page">
+<main class="dg-canvas">
+  <header class="dg-head">
+    <span class="dg-kicker">系统架构图</span>
+    <h1>AI 教练 × 会话联动</h1>
+    <p>一个会话对应一个任务：教练只读会话自己的记录；竞技只在有真实裁判时才有结论。</p>
+  </header>
+
+  <div class="dg ar">
+    <div class="ar-main">
+
+      <section class="ar-layer">
+        <h3 class="ar-name">会话与入口</h3>
+        <div class="ar-mods">
+          <div class="ar-mod">用户写下目标<small>会话里的第一条真实需求</small></div>
+          <div class="ar-mod">会话对话<small>AI 在此执行工程工作</small></div>
+          <div class="ar-mod">教练入口<small>顶栏按钮 · 左栏大盘 · 右侧栏标签</small></div>
+        </div>
+      </section>
+
+      <div class="dg-links">
+        <div class="dg-link"><b>记录</b></div>
+        <div class="dg-link"><b>记录</b></div>
+        <div class="dg-link"><b>打开</b></div>
+      </div>
+
+      <section class="ar-layer">
+        <h3 class="ar-name">DSH 宿主</h3>
+        <div class="ar-mods">
+          <div class="ar-mod">会话事件流<small>session/event，逐条持久</small></div>
+          <div class="ar-mod key">会话投影<small>goal 目标 · todos 本轮待办</small></div>
+          <div class="ar-mod">工具注册表<small>tools：插件能力入口</small></div>
+        </div>
+      </section>
+
+      <div class="dg-links">
+        <div class="dg-link"><b>只读</b></div>
+        <div class="dg-link"><b>只读</b></div>
+        <div class="dg-link"><b>调用</b></div>
+      </div>
+
+      <section class="ar-layer">
+        <h3 class="ar-name">教练能力</h3>
+        <div class="ar-mods">
+          <div class="ar-mod">读会话任务<small>coach_session_task · 契约与下一步</small></div>
+          <div class="ar-mod key">竞技与淘汰<small>coach_evolution_arena</small></div>
+          <div class="ar-mod">独立验收<small>coach_gate_review</small></div>
+        </div>
+      </section>
+
+      <div class="dg-links">
+        <div class="dg-link"><b>建议</b></div>
+        <div class="dg-link"><b>记录</b></div>
+        <div class="dg-link"><b>证据</b></div>
+      </div>
+
+      <section class="ar-layer">
+        <h3 class="ar-name">判定与记录</h3>
+        <div class="ar-mods">
+          <div class="ar-mod">下一步建议<small>进行中步骤 · 待开始步骤 · 全完成则要证据</small></div>
+          <div class="ar-mod">竞技三态
+            <div class="state"><span class="ok">decided</span><span class="warn">degraded</span><span class="no">blocked</span></div>
+          </div>
+          <div class="ar-mod">验收三态
+            <div class="state"><span class="ok">pass</span><span class="no">fail</span><span class="warn">blocked</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="dg-links">
+        <div class="dg-link"><b>写入</b></div>
+        <div class="dg-link"><b>可复核</b></div>
+        <div class="dg-link"><b>落实</b></div>
+      </div>
+
+      <section class="ar-layer">
+        <h3 class="ar-name">客户端与结果</h3>
+        <div class="ar-mods">
+          <div class="ar-mod">写入输入框<small>只填入，不自动发送</small></div>
+          <div class="ar-mod">可追溯记录<small>裁判分 · 淘汰原因 · 父代 · 策略 · 原文</small></div>
+          <div class="ar-mod">真实执行<small>改代码 · 跑测试 · 提交证据</small></div>
+        </div>
+      </section>
+
+    </div>
+
+    <aside class="ar-side">
+      <h3 class="ar-name">边界与保证</h3>
+      <div class="ar-mods">
+        <div class="ar-mod">不自动发送<small>绝不替你按下发送</small></div>
+        <div class="ar-mod">不覆盖草稿<small>输入框有字就禁用写入</small></div>
+        <div class="ar-mod">不存本地<small>不写 localStorage，不复制任务</small></div>
+        <div class="ar-mod">不执行候选<small>竞技输出只当文本评估</small></div>
+        <div class="ar-mod">读不到就 blocked<small>没有真实候选或裁判，不产生胜者</small></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="dg-foot">
+    <p class="dg-note"><b>当前状态（如实）</b>　会话总览已在界面中验证可用；右侧栏教练标签与顶栏入口已实现并有渲染测试，但因宿主未重新加载模块，尚未在界面确认；真实裁判多次返回非 JSON，竞技因此停在 degraded（已有降级重试与诊断，等待重启后复测）。</p>
+    <p class="dg-note">宿主是唯一事实来源（会话事件流持久、投影由宿主计算）；插件不复制任务。自报的待办进度 ≠ 验收通过：通过只来自独立 Gate 的真实证据。</p>
+  </footer>
+</main>
+</body>
+</html>

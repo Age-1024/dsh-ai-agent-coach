@@ -1,0 +1,156 @@
+﻿Command: npm run check
+
+> dsh-ai-agent-coach@0.8.0 check
+> npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs && node docs/verification-check.mjs
+
+
+> dsh-ai-agent-coach@0.8.0 smoke
+> node scripts/smoke.mjs
+
+{
+  "ok": true,
+  "package": "dsh-ai-agent-coach",
+  "version": "0.8.0",
+  "contractId": "coach-feature-增加健康检查接口",
+  "gateScore": 100
+}
+✔ a truncated judge reply is retried for the ranking alone, and says why no mutation exists (2.1164ms)
+✔ when even the ranking-only retry fails, the round is degraded with both causes (0.5047ms)
+✔ fewer than two real candidates is blocked, not a contest (0.1959ms)
+✔ without a judge, local scores are a reference only: no winner, no elimination (0.1984ms)
+✔ a real judge decides, and the record shows who eliminated whom and why (0.7311ms)
+✔ offspring carry only the parent and strategy the judge actually stated (0.6689ms)
+✔ a mutation without a stated strategy is recorded as unstated, never invented (0.3265ms)
+✔ a mutation is never attached to a parent the judge did not name (0.5254ms)
+✔ a degraded judge reply explains itself well enough to act on (0.3741ms)
+✔ a judge that repeats a candidate fails the round instead of crowning and eliminating it (0.34ms)
+✔ a judge that omits a score cannot have a local score attributed to it (0.3228ms)
+✔ duplicate candidate ids are refused instead of silently merging two solutions (0.1613ms)
+✔ empty candidate text is reported as dropped, not counted as a contestant (1.8842ms)
+✔ the final population states whether each entry was ever judged (0.2449ms)
+✔ offspring text is kept so a later score can be re-checked (0.2516ms)
+✔ a judge that skips a candidate fails the round instead of dropping it silently (0.255ms)
+✔ an unusable judge reply degrades instead of being dressed up as a result (0.1973ms)
+✔ the autonomous coach does not pad missing candidates with placeholder text (0.3728ms)
+✔ the autonomous coach records where each candidate came from (0.7638ms)
+✔ the plugin claims exactly the surfaces the client exposes (1.7626ms)
+✔ every registered slot renders and its handlers run (1.4709ms)
+✔ overview lists one row per user session with that session own progress (1.0461ms)
+✔ the report shows that session goal, its steps and its next action (0.5905ms)
+✔ the report explains where contract and arena records come from (0.2289ms)
+✔ the report shows the contract and arena record once the Host has them (0.3281ms)
+✔ without a coach record the report says so instead of inventing one (0.1918ms)
+✔ a degraded arena record never reads as a winner (0.1779ms)
+✔ clicking the session name opens that conversation (0.2683ms)
+✔ the decision chain shows judge and human choices with their reasons (0.495ms)
+✔ without decisions the chain says so (0.1685ms)
+✔ the header button switches the main column to this panel (0.1838ms)
+✔ the header button is absent inside subagent sessions and unknown ids (0.1299ms)
+✔ without the Host hooks the panel degrades instead of crashing (0.2543ms)
+✔ the plugin never sends, never writes a draft and stores nothing locally (0.1471ms)
+✔ a tool result carrying a contract record becomes session state (2.1162ms)
+✔ an arena record becomes session state, including a degraded run (0.8338ms)
+✔ records accumulate on one session state and keep both parts (0.1706ms)
+✔ unrelated events and malformed records never change state (0.2186ms)
+✔ one session record never leaks into another session (0.1785ms)
+✔ registering the panel record is optional and never fatal (0.1546ms)
+✔ the sidebar and the Host tool advise identically for every session state (1.124ms)
+✔ the plugin still registers its tools and no longer only reads its own state (0.116ms)
+✔ identity is stable and session-isolated; child or missing id omitted (1.1525ms)
+✔ only own user content sets goal, never inherited or legacy injected text (0.1179ms)
+✔ durable todo/write updates the report, never claims independent verification (0.2688ms)
+✔ successful call without durable todo/write is not treated as progress (0.0956ms)
+✔ interleaved calls do not override the last durable todo state (0.146ms)
+✔ todo lifecycle resets at turn start and accepts an empty committed list (0.1435ms)
+✔ invalid todo data and detached views fail closed (0.1288ms)
+✔ replacement redacts the former goal until surface reconstruction (0.1008ms)
+✔ special call ids cannot alias object prototype (0.1056ms)
+✔ fold rejects invalid, duplicate, missing and out-of-order events (0.2746ms)
+✔ turn status preserves real failure reason and does not mark acceptance (0.0916ms)
+✔ a session with a goal and an in-progress step reports its own task (1.9231ms)
+✔ two sessions never share a task (0.3376ms)
+✔ a session without a goal is reported as such, not given an invented one (0.1614ms)
+✔ progress distinguishes "no steps this turn" from "not synced" (0.2179ms)
+✔ all steps reported done asks for evidence instead of declaring success (0.1924ms)
+✔ malformed todo entries are dropped rather than trusted (0.1652ms)
+✔ a blank step alone is no step at all, even if it claims to be in progress (0.1707ms)
+✔ missing session or projection service is blocked with a reason (0.1102ms)
+✔ the coaching rule answers every state the session can be in (0.1458ms)
+ℹ tests 62
+ℹ suites 0
+ℹ pass 62
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1113.9548
+{
+  "schema": "dsh-ai-agent-coach/verification/v2",
+  "ok": true,
+  "node": "v24.13.0",
+  "results": [
+    {
+      "name": "seven categories have stable templates",
+      "status": "pass"
+    },
+    {
+      "name": "all modes are metadata-valid",
+      "status": "pass"
+    },
+    {
+      "name": "valid evidence passes only with a reference",
+      "status": "pass"
+    },
+    {
+      "name": "missing evidence is invalid, not pass",
+      "status": "pass"
+    },
+    {
+      "name": "unknown status is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "duplicate contradictory evidence is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "edited Gate set fails contract integrity",
+      "status": "pass"
+    },
+    {
+      "name": "evolution arena without a judge reports a reference only",
+      "status": "pass"
+    },
+    {
+      "name": "nothing sends or overwrites input automatically",
+      "status": "pass"
+    },
+    {
+      "name": "coaching advice is derived from the session record",
+      "status": "pass"
+    },
+    {
+      "name": "one session one task is readable from the Host side too",
+      "status": "pass"
+    },
+    {
+      "name": "autonomous coach classifies, and reports a shortage instead of inventing candidates",
+      "status": "pass"
+    }
+  ],
+  "hashes": {
+    "lib/index.js": "3a278612fd24d15d13ada7cf1ba55442519cfeb280bc56a3a257c46639cd2f40",
+    "lib/session-projection.js": "9b800bad630e3bb764d8aae5928c35078df4a19200612736a3ca3a22c6dfb66e",
+    "client/client.js": "15750656e0b0f665cfe8cace1bc617dbdb2283dca7bf59b83bb9771e36fdbca6",
+    "package.json": "8bd97389977e2679eb83ad3a0727691ba03cc631ae223fb3f6405ec727b0b882",
+    "scripts/smoke.mjs": "5b8e3adf8e3492de0710e401681b44ea19ca54ef9d1f0536ec756cac720c0384",
+    "scripts/session-projection.test.mjs": "75b2d8afa89872bb3eccc87a39ff1989d2f1e085d6ef4dfec0e57982161c555f",
+    "scripts/client-render.test.mjs": "17bacd8a64735a14f236a8d80da7ecf92a2546fc525dbeb61fac74d2b9d4a2a2",
+    "scripts/arena.test.mjs": "d9d130017ab2ced1dbc862240cc5f9982767d71bdb9e5f8a2c82927e31cbfb4e",
+    "scripts/session-task.test.mjs": "4de1f93075cdf6afdb09059232a8a6c299542a3e1f202361ebdeb10339a88bc2",
+    "scripts/guidance-parity.test.mjs": "573776e4f43246cadbbdd7bd2f83fbe7b069b7facca2c3ab87fa47371b632147",
+    "scripts/coach-projection.test.mjs": "c1a0c59559c15cb346d25def5d5dd07d23bf573473d998da65459584fa7e2631",
+    "docs/verification-check.mjs": "22d2a566538719dbbd80a66c8c66736bed3779d124046348971836fd8b4ed1bc"
+  }
+}
+Exit code: 0

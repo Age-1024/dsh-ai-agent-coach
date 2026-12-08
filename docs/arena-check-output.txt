@@ -1,0 +1,120 @@
+﻿Command: npm run check
+v24.13.0
+
+> dsh-ai-agent-coach@0.8.0 check
+> npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs && node docs/verification-check.mjs
+
+
+> dsh-ai-agent-coach@0.8.0 smoke
+> node scripts/smoke.mjs
+
+{
+  "ok": true,
+  "package": "dsh-ai-agent-coach",
+  "version": "0.8.0",
+  "contractId": "coach-feature-增加健康检查接口",
+  "gateScore": 100
+}
+✔ fewer than two real candidates is blocked, not a contest (1.5768ms)
+✔ without a judge, local scores are a reference only: no winner, no elimination (0.5179ms)
+✔ a real judge decides, and the record shows who eliminated whom and why (1.1755ms)
+✔ offspring carry only the parent and strategy the judge actually stated (0.5328ms)
+✔ a mutation without a stated strategy is recorded as unstated, never invented (0.259ms)
+✔ a mutation is never attached to a parent the judge did not name (0.3843ms)
+✔ a judge that repeats a candidate fails the round instead of crowning and eliminating it (0.2231ms)
+✔ a judge that omits a score cannot have a local score attributed to it (0.2236ms)
+✔ duplicate candidate ids are refused instead of silently merging two solutions (0.439ms)
+✔ empty candidate text is reported as dropped, not counted as a contestant (1.6374ms)
+✔ the final population states whether each entry was ever judged (0.2743ms)
+✔ offspring text is kept so a later score can be re-checked (0.2703ms)
+✔ a judge that skips a candidate fails the round instead of dropping it silently (0.2392ms)
+✔ an unusable judge reply degrades instead of being dressed up as a result (0.1442ms)
+✔ the autonomous coach does not pad missing candidates with placeholder text (0.3056ms)
+✔ the autonomous coach records where each candidate came from (0.6012ms)
+✔ every slot registers, renders and its handlers run without a missing helper (2.922ms)
+✔ overview shows one row per user session with the Host-reported progress of that session (1.3371ms)
+✔ archived, non-current blank and subagent sessions are not listed as tasks (0.7239ms)
+✔ clicking a row opens exactly that session (0.1886ms)
+✔ coach entry points exist for user sessions and are absent otherwise (0.4306ms)
+✔ coach sidebar distinguishes unloaded from "no steps listed" (0.2702ms)
+✔ without Host hooks or services the panel degrades instead of crashing (0.191ms)
+✔ the plugin keeps no session state of its own and mounts nothing in the composer (0.1571ms)
+✔ no code path submits input, writes a draft or stores local state (0.1628ms)
+✔ identity is stable and session-isolated; child or missing id omitted (1.1586ms)
+✔ only own user content sets goal, never inherited or legacy injected text (0.1145ms)
+✔ durable todo/write updates the report, never claims independent verification (0.2573ms)
+✔ successful call without durable todo/write is not treated as progress (0.0924ms)
+✔ interleaved calls do not override the last durable todo state (0.1416ms)
+✔ todo lifecycle resets at turn start and accepts an empty committed list (0.1439ms)
+✔ invalid todo data and detached views fail closed (0.125ms)
+✔ replacement redacts the former goal until surface reconstruction (0.1001ms)
+✔ special call ids cannot alias object prototype (0.1272ms)
+✔ fold rejects invalid, duplicate, missing and out-of-order events (0.2671ms)
+✔ turn status preserves real failure reason and does not mark acceptance (0.0903ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 539.3782
+{
+  "schema": "dsh-ai-agent-coach/verification/v2",
+  "ok": true,
+  "node": "v24.13.0",
+  "results": [
+    {
+      "name": "seven categories have stable templates",
+      "status": "pass"
+    },
+    {
+      "name": "all modes are metadata-valid",
+      "status": "pass"
+    },
+    {
+      "name": "valid evidence passes only with a reference",
+      "status": "pass"
+    },
+    {
+      "name": "missing evidence is invalid, not pass",
+      "status": "pass"
+    },
+    {
+      "name": "unknown status is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "duplicate contradictory evidence is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "edited Gate set fails contract integrity",
+      "status": "pass"
+    },
+    {
+      "name": "evolution arena without a judge reports a reference only",
+      "status": "pass"
+    },
+    {
+      "name": "unsafe automatic composer bootstrapping is disabled",
+      "status": "pass"
+    },
+    {
+      "name": "autonomous coach classifies, and reports a shortage instead of inventing candidates",
+      "status": "pass"
+    }
+  ],
+  "hashes": {
+    "lib/index.js": "ee05bcea2313a74daccfa38d6188b2fcd62c931fcdd85dd68dfa08b6763af57d",
+    "lib/session-projection.js": "9b800bad630e3bb764d8aae5928c35078df4a19200612736a3ca3a22c6dfb66e",
+    "client/client.js": "f3b1dbf5019a35bab2aba12512fb25e14c759af86545afe486e8b1f846a3a8d0",
+    "package.json": "3a707f340ee866c9fcf2a560e7d062b5bc9a31ae22f781fccdaf0c7cff524dd5",
+    "scripts/smoke.mjs": "5b8e3adf8e3492de0710e401681b44ea19ca54ef9d1f0536ec756cac720c0384",
+    "scripts/session-projection.test.mjs": "75b2d8afa89872bb3eccc87a39ff1989d2f1e085d6ef4dfec0e57982161c555f",
+    "scripts/client-render.test.mjs": "c9c54bc7ac9d9173eca428a3193e33d59cbb3d1d4388fd0986cb09d650b60a86",
+    "scripts/arena.test.mjs": "04cfdeae87728c53c9ac41434e86fd76efacacb4698bb2bb182983a8d40a2897",
+    "docs/verification-check.mjs": "af50519439ec3e2e12177bfbb6ac41d088362fadefc0c9531189356841552d1b"
+  }
+}
+Exit code: 0

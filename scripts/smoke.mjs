@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 assert.equal(pkg.name, 'dsh-ai-agent-coach')
-assert.equal(pkg.version, '0.8.0')
+assert.match(pkg.version, /^\d+\.\d+\.\d+$/, 'version must be a plain semver')
 assert.equal(pkg.main, 'lib/index.js')
 assert.equal(pkg.dsh.client.platform, 'web')
 assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-sidebar-right'])
@@ -47,10 +47,19 @@ const arena = await host.runEvolutionArena({
     { id: 'beta', agent: '实现 Agent', output: '直接改生产接口并跳过测试即可快速上线。', evidence: [] },
   ],
 })
-assert.equal(arena.schema, 'dsh-ai-agent-coach/evolution-arena/v1')
-assert.equal(arena.history.length, 2)
-assert.equal(arena.best.agent, '需求 Agent')
+assert.equal(arena.schema, 'dsh-ai-agent-coach/evolution-arena/v2')
 assert.equal(arena.judge.mode, 'deterministic')
+// Without a model judge there is no basis for a winner or for elimination.
+assert.equal(arena.status, 'degraded')
+assert.equal(arena.best, null)
+assert.equal(arena.history.length, 1)
+assert.equal(arena.history[0].judge, 'degraded-reference')
+assert.equal(arena.history[0].eliminated.length, 0)
+assert.equal(arena.history[0].rankings.length, 2, 'every candidate still gets a reference score')
+// With too few real candidates there is no contest at all.
+const blocked = await host.runEvolutionArena({ goal: '设计一个安全的登录 API', candidates: [{ id: 'only', output: '只有一个候选' }] })
+assert.equal(blocked.status, 'blocked')
+assert.equal(blocked.best, null)
 
 for (const file of ['lib/index.js', 'client/client.js', 'cordis.patch.yml', 'assets/logo.svg', 'README.md', 'README.zh.md', 'LICENSE', 'skills/ai-engineering-coach/SKILL.md']) {
   assert.ok(existsSync(join(root, file)), `missing ${file}`)

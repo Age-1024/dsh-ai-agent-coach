@@ -1,0 +1,33 @@
+﻿Command: node --test scripts/session-projection.test.mjs
+v24.13.0
+✔ identity is stable and session-isolated; child or missing id omitted (1.1221ms)
+✔ only own user content sets goal, never inherited or legacy injected text (0.6383ms)
+✔ successful committed todo results update report only, not independent verification (0.3211ms)
+✔ successful result with omitted optional isError is accepted (0.1346ms)
+✔ interleaved calls remain associated with their own results and invalid calls are ignored (0.1416ms)
+✔ replacement redacts the former goal until surface reconstruction (0.105ms)
+✔ special call ids cannot alias object prototype (0.1484ms)
+✔ fold rejects invalid, duplicate, missing and out-of-order events (0.2281ms)
+✔ turn status preserves real failure reason and does not mark acceptance (0.1028ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 218.769
+Exit code: 0
+
+
+Algorithm : SHA256
+Hash      : E787ACC6C3BED28F6360081E481A59AA89F9A060787248B906587FFEC3B1E512
+Path      : E:\Agent\ai-agent-coach\lib\session-projection.js
+
+Algorithm : SHA256
+Hash      : EE51C41C49303AE8F02F7F03B1432D0348DE90BC1E41449AD734B5BCF6CB431C
+Path      : E:\Agent\ai-agent-coach\scripts\session-projection.test.mjs
+
+
+
+

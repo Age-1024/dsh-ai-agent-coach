@@ -1,0 +1,91 @@
+﻿Command: npm run check
+v24.13.0
+
+> dsh-ai-agent-coach@0.8.0 check
+> npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs && node docs/verification-check.mjs
+
+
+> dsh-ai-agent-coach@0.8.0 smoke
+> node scripts/smoke.mjs
+
+{
+  "ok": true,
+  "package": "dsh-ai-agent-coach",
+  "version": "0.8.0",
+  "contractId": "coach-feature-增加健康检查接口",
+  "gateScore": 100
+}
+✔ identity is stable and session-isolated; child or missing id omitted (1.1274ms)
+✔ only own user content sets goal, never inherited or legacy injected text (0.59ms)
+✔ successful committed todo results update report only, not independent verification (0.3027ms)
+✔ successful result with omitted optional isError is accepted (0.2184ms)
+✔ interleaved calls remain associated with their own results and invalid calls are ignored (0.192ms)
+✔ replacement redacts the former goal until surface reconstruction (0.1287ms)
+✔ special call ids cannot alias object prototype (0.1476ms)
+✔ fold rejects invalid, duplicate, missing and out-of-order events (0.2418ms)
+✔ turn status preserves real failure reason and does not mark acceptance (0.1152ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 218.4123
+{
+  "schema": "dsh-ai-agent-coach/verification/v2",
+  "ok": true,
+  "node": "v24.13.0",
+  "results": [
+    {
+      "name": "seven categories have stable templates",
+      "status": "pass"
+    },
+    {
+      "name": "all modes are metadata-valid",
+      "status": "pass"
+    },
+    {
+      "name": "valid evidence passes only with a reference",
+      "status": "pass"
+    },
+    {
+      "name": "missing evidence is invalid, not pass",
+      "status": "pass"
+    },
+    {
+      "name": "unknown status is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "duplicate contradictory evidence is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "edited Gate set fails contract integrity",
+      "status": "pass"
+    },
+    {
+      "name": "evolution arena retains elimination history",
+      "status": "pass"
+    },
+    {
+      "name": "unsafe automatic composer bootstrapping is disabled",
+      "status": "pass"
+    },
+    {
+      "name": "autonomous coach classifies and self-checks",
+      "status": "pass"
+    }
+  ],
+  "hashes": {
+    "lib/index.js": "428b3a960bb6021f22744c9f401f340282f72ee58d549a5cdf1d24d77b8b8886",
+    "lib/session-projection.js": "e787acc6c3bed28f6360081e481a59aa89f9a060787248b906587ffec3b1e512",
+    "client/client.js": "85b7aaa857d845a5a89d7d7a941a5ec206589567a81bb59c09e77c27f0216120",
+    "package.json": "14d2cf0120e25a65862545d899cd7920f8b8c52902ba6d534a85e7880f93d939",
+    "scripts/smoke.mjs": "6b9fa8367670aa5308e7063d24bbe3e9d6397cb59e2aeaad0757ae63d7ea28d6",
+    "scripts/session-projection.test.mjs": "ee51c41c49303ae8f02f7f03b1432d0348de90bc1e41449ad734b5bcf6cb431c",
+    "docs/verification-check.mjs": "f425bb6ab5acfb6fde3bbc3a92527a6f00717b9d3350d953736f92f946b15b75"
+  }
+}
+Exit code: 0

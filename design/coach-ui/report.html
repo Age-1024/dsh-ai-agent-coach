@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta name="dsh-design" content="dshplugin 1280x800">
+<title>会话整体报告 · AI 教练</title>
+<link rel="stylesheet" href="dsh-shell.css">
+<!-- 外框（DSH 插件 · 左侧栏入口）：只改 data-slot 里面，别动外框的结构、文字和 dsh-shell.css -->
+<style>
+  [data-slot="main"]{--c-muted:color-mix(in oklch,var(--dsh-fg) 68%,var(--dsh-card));--c-ink:color-mix(in oklch,var(--dsh-accent) 78%,var(--dsh-fg))}
+  .dsh-row .c-mark{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:4px;font-size:12px;line-height:1;font-weight:800}
+  [data-slot="main"] .rp{padding:24px 30px 30px;display:grid;gap:16px;max-width:1120px}
+  [data-slot="main"] .rp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  [data-slot="main"] .rp-kicker{font-size:12px;letter-spacing:.16em;font-weight:750;color:var(--c-ink)}
+  [data-slot="main"] .rp-title{margin:4px 0 0;font-size:20px;font-weight:680;letter-spacing:-.02em}
+  [data-slot="main"] .rp-sub{margin:6px 0 0;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .rp-acts{display:flex;gap:8px;flex:none}
+  [data-slot="main"] .btn{white-space:nowrap;flex:none;height:30px;padding:0 14px;border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-sm);background:transparent;color:var(--dsh-fg);font-size:12px;cursor:pointer}
+  [data-slot="main"] .btn.primary{background:var(--dsh-btn);border-color:var(--dsh-btn);color:var(--dsh-btn-fg);font-weight:650}
+  [data-slot="main"] .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  [data-slot="main"] .stat{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-sm);padding:10px 12px;display:grid;gap:4px;background:var(--dsh-card)}
+  [data-slot="main"] .stat small{font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .stat b{font-size:14px;font-weight:650}
+  [data-slot="main"] .card{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-lg);background:var(--dsh-card);overflow:hidden}
+  [data-slot="main"] .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .card-head h2{margin:0;font-size:13px;font-weight:650}
+  [data-slot="main"] .card-head span{font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .card-body{padding:12px 14px;display:grid;gap:10px}
+  [data-slot="main"] .goal{margin:0;font-size:13px;line-height:1.6}
+  [data-slot="main"] .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  [data-slot="main"] .rowline{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--dsh-line)}
+  [data-slot="main"] .rowline:last-child{border-bottom:0}
+  [data-slot="main"] .idx{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--dsh-line);font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .rowline[data-s="done"] .idx{border-color:var(--c-ink);color:var(--c-ink)}
+  [data-slot="main"] .rowline[data-s="doing"] .idx{border-color:var(--c-ink);color:var(--c-ink);font-weight:700}
+  [data-slot="main"] .nm{font-size:12px;line-height:1.5}
+  [data-slot="main"] .sb{display:block;font-size:12px;color:var(--c-muted);line-height:1.5}
+  [data-slot="main"] .tag{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--dsh-line);color:var(--c-muted);white-space:nowrap}
+  [data-slot="main"] .tag.pass{color:var(--c-ink);border-color:var(--c-ink)}
+  [data-slot="main"] .note{font-size:12px;color:var(--c-muted);line-height:1.7}
+  [data-slot="main"] .warnbox{border:1px solid var(--dsh-line);border-left:3px solid var(--c-ink);border-radius:var(--dsh-radius-sm);padding:10px 12px;font-size:12px;line-height:1.7;background:var(--dsh-card)}
+  [data-slot="main"] .cands{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  [data-slot="main"] .cand{border:1px solid var(--dsh-line);border-radius:var(--dsh-radius-lg);padding:12px;display:grid;gap:8px;background:var(--dsh-card)}
+  [data-slot="main"] .cand[data-pick="1"]{border-color:var(--c-ink);box-shadow:0 0 0 1px var(--c-ink) inset}
+  [data-slot="main"] .cand-top{display:flex;align-items:baseline;gap:8px}
+  [data-slot="main"] .cand-top b{font-size:13px}
+  [data-slot="main"] .cand-top span{margin-left:auto;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .cand p{margin:0;font-size:12px;line-height:1.7;color:var(--dsh-fg)}
+  [data-slot="main"] .dims{display:grid;gap:4px}
+  [data-slot="main"] .dim{display:grid;grid-template-columns:64px minmax(0,1fr) 30px;gap:8px;align-items:center;font-size:12px;color:var(--c-muted)}
+  [data-slot="main"] .bar{height:5px;border-radius:3px;background:var(--dsh-hover);overflow:hidden}
+  [data-slot="main"] .bar i{display:block;height:100%;background:var(--c-ink)}
+  [data-slot="main"] .cand-acts{display:flex;gap:8px;margin-top:2px}
+</style></head>
+<body>
+<div class="dsh-app" data-frame="dsh/sidebar">
+  <aside class="dsh-side">
+    <div class="dsh-brand"><div class="dsh-logo">deepseek<span class="dsh-logo-tag">HARNESS</span></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></div></div>
+    <div class="dsh-new"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>新会话</div>
+    <nav class="dsh-nav">
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3 3-3 3-3-3zM18.5 9l3 3-3 3-3-3zM5.5 9l3 3-3 3-3-3zM12 15.5l3 3-3 3-3-3z"/></svg>插件</div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自动化任务</div>
+      <div class="dsh-row on"><span data-slot="entry-icon"><span class="c-mark">✦</span></span><span data-slot="entry-label">AI 教练</span></div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="3"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>更多</div>
+    </nav>
+    <div class="dsh-sec">工作区<div class="dsh-sec-acts"><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div></div></div>
+    <div class="dsh-row"><span class="dsh-folder"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>我的项目</div>
+    <div class="dsh-sess">整理会议记录<span class="dsh-time">2 小时</span></div>
+    <div class="dsh-sess">新会话</div>
+    <div class="dsh-acct"><div class="dsh-avatar">我</div>我的账号</div>
+  </aside>
+  <main class="dsh-main">
+    <div class="dsh-bar"><div class="dsh-iconbtn dsh-corner"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></div></div>
+    <div data-slot="main">
+      <div class="rp">
+      <header class="rp-head">
+        <div>
+          <div class="rp-kicker">SESSION REPORT</div>
+          <h1 class="rp-title">会话整体报告</h1>
+          <p class="rp-sub">测试并验证 AI 教练进化竞技功能 · session-2e81571d-8823-4c03-95e4-6ffb3d48b969</p>
+        </div>
+        <div class="rp-acts"><button class="btn">返回大盘</button><button class="btn primary">打开会话</button></div>
+      </header>
+
+      <div class="stats">
+        <div class="stat"><small>任务类别</small><b>写功能</b></div>
+        <div class="stat"><small>本轮待办</small><b>3 / 5</b></div>
+        <div class="stat"><small>Gate 已过</small><b>0 / 4</b></div>
+        <div class="stat"><small>独立验收</small><b>未开始</b></div>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><h2>目标</h2><span>来自本会话的第一条真实需求</span></div>
+        <div class="card-body"><p class="goal">测试并且验证 ai 教 ai，加进化竞技功能；会话与大屏联动、并有可追溯的淘汰竞技。</p></div>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <div class="card-head"><h2>阶段</h2><span>5 个</span></div>
+          <div class="card-body">
+            <div class="rowline" data-s="done"><span class="idx">✓</span><div><span class="nm">仓库探索</span><span class="sb">AI 报告：已完成</span></div><span class="tag">待验收</span></div>
+            <div class="rowline" data-s="done"><span class="idx">✓</span><div><span class="nm">影响范围与计划</span><span class="sb">AI 报告：已完成</span></div><span class="tag">待验收</span></div>
+            <div class="rowline" data-s="doing"><span class="idx">3</span><div><span class="nm">实现功能</span><span class="sb">AI 报告：进行中</span></div><span class="tag">进行中</span></div>
+            <div class="rowline"><span class="idx">4</span><div><span class="nm">补充测试</span><span class="sb">AI 报告：待开始</span></div><span class="tag">待开始</span></div>
+            <div class="rowline"><span class="idx">5</span><div><span class="nm">Diff 与回归评审</span><span class="sb">AI 报告：待开始</span></div><span class="tag">待开始</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>独立 Gate</h2><span>需要真实证据</span></div>
+          <div class="card-body">
+            <div class="rowline"><span class="idx">1</span><div><span class="nm">context-understood</span><span class="sb">探索记录与引用路径 · 未提交证据</span></div><span class="tag">未提交</span></div>
+            <div class="rowline"><span class="idx">2</span><div><span class="nm">scope-controlled</span><span class="sb">文件清单与 Diff 摘要 · 未提交证据</span></div><span class="tag">未提交</span></div>
+            <div class="rowline"><span class="idx">3</span><div><span class="nm">behavior-correct</span><span class="sb">实现说明与行为证据 · 未提交证据</span></div><span class="tag">未提交</span></div>
+            <div class="rowline"><span class="idx">4</span><div><span class="nm">regression-covered</span><span class="sb">测试命令与输出 · 未提交证据</span></div><span class="tag">未提交</span></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><h2>竞技记录</h2><span>近一次：degraded（裁判未给出有效评分）</span></div>
+        <div class="card-body">
+          <div class="rowline"><span class="idx">甲</span><div><span class="nm">令牌优先方案</span><span class="sb">得分 56（本地参考分）· 未被裁判评判</span></div><span class="tag">仅参考</span></div>
+          <div class="rowline"><span class="idx">乙</span><div><span class="nm">数据库行方案</span><span class="sb">得分 56（本地参考分）· 未被裁判评判</span></div><span class="tag">仅参考</span></div>
+          <p class="note">没有裁判给出有效评分时，系统不会淘汰、也不会产生胜者。你可以自己当裁判：<b>去人工评判与选拔</b>。</p>
+          <div class="rp-acts"><button class="btn primary">去人工评判与选拔</button></div>
+        </div>
+      </section>
+
+      <div class="warnbox"><b>结论：还不能判定通过。</b>待办与阶段都是 AI 自报；4 个 Gate 都没有提交可复核证据。要判定通过，需要逐个提交真实证据（命令、输出、文件引用），而不是口头完成。</div>
+    </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
