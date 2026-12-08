@@ -381,3 +381,34 @@ test('the session goal is read from the real projection shape', () => {
   const none = hooks().sessionFacts({ ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, goal: null } })
   assert.equal(none.goal, '')
 })
+test('candidates from different arena runs are never ranked together', () => {
+  // The panel used to merge every run: a 39 from a no-judge round competed with a
+  // 100 from a judged round, which is a comparison that never happened.
+  const decisions = [
+    { at: 1, kind: 'judge', agent: '旧方案', reason: '旧的一轮', thinking: null, score: 100, tokens: null, run: 111 },
+    { at: 1, kind: 'judge', agent: '甲', reason: '新的一轮', thinking: null, score: 39, tokens: null, run: 222 },
+    { at: 1, kind: 'judge', agent: '乙', reason: '新的一轮', thinking: null, score: 19, tokens: null, run: 222 },
+  ]
+  const view = expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions }))
+  const page = ownText(view)
+  assert.match(page, /甲/)
+  assert.match(page, /乙/)
+  assert.doesNotMatch(page, /旧方案/, 'a candidate from an earlier run must not appear')
+  const buttons = nodes(view).filter((node) => node.props.className === 'aac-btn').map((node) => ownText(node))
+  assert.ok(buttons.some((label) => /选它：甲/.test(label)))
+  assert.ok(!buttons.some((label) => /选它：旧方案/.test(label)))
+})
+
+test('the agent lineage lists only the latest run, without duplicates', () => {
+  const agents = [
+    { id: 'g2-mutant-1', parentId: 'a', role: '第 1 代变异体', status: 'active', note: '旧', run: 111 },
+    { id: 'g2-mutant-1', parentId: 'a', role: '第 1 代变异体', status: 'active', note: '新', run: 222 },
+    { id: 'a', parentId: null, role: '初始候选', status: 'done', note: null, run: 222 },
+  ]
+  const view = expand(hooks().DecisionsCard({ decisions: [], agents, metrics: null }))
+  const page = ownText(view)
+  assert.match(page, /最近一次竞技/)
+  assert.doesNotMatch(page, /旧/, 'entries from an earlier run are dropped')
+  const ids = nodes(view).filter((node) => node.props.className === 'aac-step-name').map((node) => ownText(node))
+  assert.equal(ids.filter((id) => id === 'g2-mutant-1').length, 1, 'the same agent is not listed twice')
+})
