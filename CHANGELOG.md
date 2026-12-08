@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.7.0] - 2026-12-07
+
+### Added
+
+- Landscape two-column Coach dashboard on wide screens.
+- Compact two-column teaching stages and Gate grid for faster progress scanning.
+- More usable evidence form layout at desktop widths.
+
 ## [0.6.1] - 2026-12-07
 
 ### Added

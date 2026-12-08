@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 assert.equal(pkg.name, 'dsh-ai-agent-coach')
-assert.equal(pkg.version, '0.6.1')
+assert.equal(pkg.version, '0.7.0')
 assert.equal(pkg.main, 'lib/index.js')
 assert.equal(pkg.dsh.client.platform, 'web')
 assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-sidebar-right'])
