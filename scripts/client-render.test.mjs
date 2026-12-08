@@ -509,3 +509,25 @@ test('projection rejection is visible as invalid with its error', () => {
   assert.match(page, /Gate 验收：无效/)
   assert.match(page, /错误：Gate 报告与当前完整契约哈希不匹配/)
 })
+
+test('mixed Gate results show their own status, not the overall status', () => {
+  const c = buildTaskContract({ goal: 'Mixed Gate UI fixture', category: 'feature' })
+  const statuses = ['pass', 'fail', 'blocked', 'pass']
+  const inputs = c.gates.map((gate, index) => ({ gateId: gate.id, status: statuses[index], note: `Gate fixture ${index}`, command: 'fixture command' }))
+  const report = reviewTaskContract(c, inputs)
+  const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { contract: coachRecordOf(c).contract, review: report } } }
+  const view = expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} }))
+  assert.equal(ownText(byClass(view, 'aac-stat')[2]), '独立验收 阻塞')
+  const gateRows = byClass(view, 'aac-step').filter(node => /context-understood|scope-controlled|behavior-correct|regression-covered/.test(textIn(node, 'aac-step-name')))
+  assert.deepEqual(gateRows.map(node => textIn(node, 'aac-tag')), ['通过', '失败', '阻塞', '通过'])
+})
+
+test('claim-only evidence displays failure without fake proof links', () => {
+  const c = buildTaskContract({ goal: 'Claim-only Gate UI fixture', category: 'feature' })
+  const report = reviewTaskContract(c, c.gates.map(gate => ({ gateId: gate.id, status: 'pass', note: 'Only a claim' })))
+  const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { contract: coachRecordOf(c).contract, review: report } } }
+  const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+  assert.match(page, /Gate 验收：失败/)
+  assert.match(page, /证据：Only a claim/)
+  assert.doesNotMatch(page, /证据引用：/)
+})

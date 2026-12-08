@@ -137,3 +137,37 @@ test('contradictory summary is rejected, unrelated traffic retains the report', 
   const next = applyCoachSessionEvent(good, { type: 'tool/result', seq: 3, data: { message: { content: [{ type: 'text', text: 'ordinary traffic' }] } } })
   assert.deepEqual(next.review, good.review)
 })
+
+test('both registered tools feed one durable contract-bound report', async () => {
+  const tools = new Map()
+  const dispose = apply({ tools: { register(tool) { tools.set(tool.name, tool); return () => {} } } })
+  try {
+    const contractTool = tools.get('coach_task_contract')
+    const contractValue = await contractTool.execute({ goal: 'Registered tools integration fixture', category: 'feature' })
+    const reviewTool = tools.get('coach_gate_review')
+    const reviewValue = await reviewTool.execute({ contract: contractValue.contract, evidence: evidence(contractValue.contract) })
+    const events = [
+      { type: 'tool/result', seq: 1, data: { meta: contractTool.output.presentationMeta({}, contractValue) } },
+      { type: 'tool/result', seq: 2, data: { meta: reviewTool.output.presentationMeta({}, reviewValue) } },
+    ]
+    const state = events.reduce(applyCoachSessionEvent, null)
+    const restored = coachTaskSchema.parse(JSON.parse(JSON.stringify(state)))
+    assert.equal(restored.review.status, 'pass')
+    assert.equal(restored.contract.contractHash, contractValue.contract.integrity.hash)
+    assert.equal(restored.review.contractHash, restored.contract.contractHash)
+    assert.equal(restored.review.results.length, restored.contract.gates.length)
+    assert.deepEqual(events.reduce(applyCoachSessionEvent, null), state)
+    const ordinary = applyCoachSessionEvent(restored, { type: 'tool/result', seq: 3, data: { message: { content: [{ type: 'text', text: 'ordinary traffic after restore' }] } } })
+    assert.deepEqual(ordinary.review, restored.review)
+  } finally { dispose() }
+})
+
+test('a claimed pass with only a note is a durable failure, not accepted evidence', () => {
+  const c = contract()
+  const incomplete = c.gates.map(g => ({ gateId: g.id, status: 'pass', note: 'Only a claim; no reference, source, or command' }))
+  const state = save(init(c), c, incomplete)
+  assert.equal(state.review.status, 'fail')
+  assert.equal(state.review.passed, 0)
+  assert.ok(state.review.results.every(result => result.status === 'fail'))
+  assert.ok(state.review.results.every(result => result.evidenceRef === '' && result.command === '' && result.source === ''))
+})

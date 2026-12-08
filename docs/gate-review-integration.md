@@ -20,12 +20,20 @@
 
 ## 本地验证
 
-`npm run check`：exit 0；124 项行为测试全部通过，12 项契约检查全部通过。
+`npm run check`：最新一次 exit 0；128 项行为测试全部通过，12 项契约检查全部通过。最初实现的 124 项结果保留于 gate-review-check-output.txt；第 1 轮新增边界验证结果保留于 gate-review-round1-output.txt。
 `node scripts/gate-projection-diagnosis.mjs`：exit 0。
 
 对照输出：旧摘要通道 storesReview=false；结构化通道 storesReview=true；lastRecord=gate-review；事件序号从 1 更新到 2。
 
 新增回归覆盖真实注册工具的输出和 presentationMeta、文本兜底、事件回放、不同 ID、同 ID 不同哈希、契约更新、缺证据、未知状态、损坏契约、阻塞、无当前契约、旧契约缺哈希、缺 Gate/重复 Gate、通过项缺引用、矛盾汇总及各界面状态。
+
+## 第 1 轮追加验证
+
+- 直接调用实际注册的契约工具和 Gate 工具，使用它们的 presentationMeta 进入同一条投影，核对报告哈希与契约哈希相等。
+- JSON 序列化后恢复、重复事件回放及随后普通工具事件均保留正确报告。
+- 只有说明、没有引用/来源/命令的 pass 声明必须成为失败，而非通过。
+- 混合 Gate 结果逐项显示各自状态，不用总报告的 blocked 覆盖各 Gate 的 pass/fail。
+- 未改动宿主源代码，磁盘目标代码戳仍为 d22f7336；没有调用外部模型。
 
 ## 当前运行时尚未加载本次改动
 
