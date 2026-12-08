@@ -62,6 +62,8 @@ window.__ModuleLoader__.load({
     let rightSidebarBridge = null
     let rightSidebarTabsBridge = null
     let openRightbar = null
+    let currentSessionId = null
+    let pluginContext = null
     let rightSidebarTabDispose = null
     const COACH_TAB_ID = 'ai-agent-coach-session'
     const COACH_TAB_KIND = 'ai-agent-coach-session'
@@ -127,9 +129,11 @@ window.__ModuleLoader__.load({
 
     function openCoachTab() {
       try {
-        if (typeof rightSidebarBridge?.openTab === 'function') { rightSidebarBridge.openTab(COACH_TAB_KIND); return true }
-        if (typeof rightSidebarBridge?.open === 'function') { rightSidebarBridge.open(COACH_TAB_KIND); return true }
-        if (typeof rightSidebarBridge?.setTab === 'function') { rightSidebarBridge.setTab(COACH_TAB_KIND); return true }
+        const liveSidebar = pluginContext?.get?.('sidebarRight') || rightSidebarBridge
+        if (typeof liveSidebar?.openTab === 'function') { liveSidebar.openTab(COACH_TAB_KIND); return true }
+        if (typeof liveSidebar?.openTabIn === 'function' && currentSessionId) { liveSidebar.openTabIn(currentSessionId, COACH_TAB_KIND, { revealIfOpened: true }); return true }
+        if (typeof liveSidebar?.open === 'function') { liveSidebar.open(COACH_TAB_KIND); return true }
+        if (typeof liveSidebar?.setTab === 'function') { liveSidebar.setTab(COACH_TAB_KIND); return true }
         if (typeof openRightbar === 'function') { openRightbar(true, false); return true }
       } catch { /* fallback to main coach panel */ }
       layoutBridge?.selectPanel?.('conversation')
@@ -245,12 +249,13 @@ window.__ModuleLoader__.load({
     const inject = ['slots']
     function SessionCoachTab({ sessionId }) {
       const [tasks] = useState(() => { const stored = readTasks(); return stored.length ? stored : [demoTask()] })
-      useEffect(() => { sessionBridge.current = sessionId || 'current'; sessionBridge.listeners.forEach((listener) => listener()); return () => { if (sessionBridge.current === sessionId) sessionBridge.current = null } }, [sessionId])
+      useEffect(() => { currentSessionId = sessionId || 'current'; sessionBridge.current = currentSessionId; sessionBridge.listeners.forEach((listener) => listener()); return () => { if (sessionBridge.current === sessionId) { sessionBridge.current = null; currentSessionId = null } } }, [sessionId])
       const selected = tasks.find((task) => task.id !== 'demo-ai-coach') || tasks[0] || demoTask(); const progress = progressOf(selected); const score = scoreOf(selected); const next = nextStageIndex(selected)
       return h('div', { className: 'aac-root aac-session-tab' }, h('div', { className: 'aac-session-shell' }, h('div', { className: 'aac-session-head' }, h('div', { className: 'aac-session-kicker' }, 'CURRENT SESSION'), h('h2', { className: 'aac-session-title' }, '当前对话教练'), h('p', { className: 'aac-session-goal' }, selected.goal)), h('div', { className: 'aac-session-stats' }, h('div', { className: 'aac-session-stat' }, h('small', null, '阶段'), h('strong', null, `${progress}%`)), h('div', { className: 'aac-session-stat' }, h('small', null, 'Gate'), h('strong', null, `${score}%`)), h('div', { className: 'aac-session-stat' }, h('small', null, '下一步'), h('strong', null, next >= 0 ? selected.stages[next].title : '待复盘'))), h('div', { className: 'aac-session-next' }, h('span', null, next >= 0 ? `现在应该做：${selected.stages[next].title}` : '当前任务已完成或等待新任务'), h('button', { className: 'aac-btn aac-btn-primary', type: 'button', onClick: () => sendToCurrentConversation(promptPack(selected).learner) }, '让 AI 执行下一步')), h('div', { className: 'aac-session-actions' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => sendToCurrentConversation(promptPack(selected).reviewer) }, '独立评审'), h('button', { className: 'aac-btn', type: 'button', onClick: () => sendToCurrentConversation(promptPack(selected).arena) }, '启动竞技场')), h('div', { className: 'aac-session-rule' }, '协作链：教练 → 学员 → 独立评审。规则：不接受自报完成；每个 Gate 必须绑定证据；低分候选只在竞技场中淘汰。'), h('div', { className: 'aac-session-foot' }, `Session ${sessionId || 'current'} · AI Coach`)))
     }
     function CoachGuideIcon() { return h('span', { style: { display: 'inline-grid', placeItems: 'center', width: '18px', height: '18px', border: '1px solid #8ab4ff', borderRadius: '4px', color: '#8ab4ff', fontSize: '11px', fontWeight: 800 } }, '✦') }
     function apply(ctx) {
+      pluginContext = ctx
       layoutBridge = ctx?.get?.('layout') || null; openRightbar = typeof layoutBridge?.openRightbar === 'function' ? layoutBridge.openRightbar.bind(layoutBridge) : null; rightSidebarBridge = ctx?.get?.('sidebarRight') || null; rightSidebarTabsBridge = ctx?.get?.('sidebarRightTabs') || null
       if (rightSidebarTabsBridge?.register) rightSidebarTabDispose = rightSidebarTabsBridge.register({ id: COACH_TAB_ID, kind: COACH_TAB_KIND, priority: 'extension', title: () => 'AI 教练', keepMounted: true, guide: [{ id: 'open', order: 15, title: () => 'AI 教练', description: () => '查看当前对话的任务进度、下一步和独立评审', icon: CoachGuideIcon }] })
       injectCss(); if (!ctx?.slots?.inject || !ctx?.slots?.register) return
