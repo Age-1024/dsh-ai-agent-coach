@@ -22,7 +22,8 @@ An agent saying “done” is not evidence. Requirements can be ambiguous, a dif
 - DSH sidebar workspace with task cards, category filters, stage progress, and Gate scores.
 - Task form for goal, category, mode, acceptance criteria, and allowed paths.
 - Three modes: **Coach**, **Autopilot**, and **Exam**.
-- Host tools: `coach_task_contract`, `coach_prompt_pack`, `coach_gate_review`, and `coach_evolution_arena`.
+- Host tools: `coach_task_contract`, `coach_autonomous_orchestrate`, `coach_prompt_pack`, `coach_gate_review`, and `coach_evolution_arena`.
+- One-line autonomous orchestration: classify a goal, prepare independent Agent candidates, ask a judge to rank/eliminate/mutate, run self-check and produce a repair plan. The output is an auditable plan; it does not execute candidate commands or silently modify files.
 - Multi-agent evolution arena: candidates work independently, a stronger judge ranks them, low-ranked candidates are eliminated from the current arena, and survivors mutate into the next generation.
 - `/coach` command for quick usage and goal registration.
 - Bundled `ai-engineering-coach` skill.
@@ -41,6 +42,7 @@ An agent saying “done” is not evidence. Requirements can be ambiguous, a dif
 
 ### Safety
 
+- Autonomous orchestration generates and evaluates candidate plans, but does not execute candidate commands, edit files, write configuration, or deploy.
 - Generation and review only: no file edits, shell execution, configuration writes, or deployment.
 - Production work should begin with read-only inspection, dry-run, staging, canary, and rollback rehearsal.
 - A Gate cannot pass without matching evidence.
@@ -62,6 +64,20 @@ npm install dsh-ai-agent-coach
 Open **AI Coach** from the sidebar after installation. Restart DSH if your profile does not support live patch reload.
 
 ### Tool example
+
+Run one-line autonomous orchestration:
+
+```json
+{
+  "goal": "为 MCP 接口增加权限校验并上线灰度",
+  "candidateCount": 3,
+  "rounds": 2,
+  "survivorCount": 1,
+  "mutationCount": 2
+}
+```
+
+The result includes automatic category classification, the generated contract, candidate-team roles, per-generation rankings, eliminated candidates, the best survivor, self-checks, repair actions, and retained learning history. Self-check is not an independent Gate pass.
 
 Create a contract for adding an authenticated API:
 

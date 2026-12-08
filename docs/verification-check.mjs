@@ -51,6 +51,15 @@ check('evolution arena retains elimination history', async () => {
   assert.ok(arena.history[0].eliminated.length >= 1)
   assert.equal(arena.judge.mode, 'deterministic')
 })
+check('autonomous coach classifies and self-checks', async () => {
+  const run = await host.runAutonomousCoach({ goal: '为 MCP 接口增加权限校验并上线灰度', candidateCount: 3, rounds: 2 })
+  assert.equal(run.classification.category, 'mcp')
+  assert.equal(run.team.candidateCount, 3)
+  assert.ok(run.arena.history.length >= 1)
+  assert.ok(run.selfCheck.checks.length >= 4)
+  assert.ok(Array.isArray(run.repairPlan))
+  assert.equal(run.contract.category, 'mcp')
+})
 
 const files = ['lib/index.js', 'client/client.js', 'package.json', 'scripts/smoke.mjs']
 const hashes = Object.fromEntries(files.map((file) => [file, createHash('sha256').update(readFileSync(join(root, file))).digest('hex')]))
