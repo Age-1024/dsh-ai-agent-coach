@@ -20,7 +20,7 @@
 
 ## 本地验证
 
-`npm run check`：最新一次 exit 0；128 项行为测试全部通过，12 项契约检查全部通过。最初实现的 124 项结果保留于 gate-review-check-output.txt；第 1 轮新增边界验证结果保留于 gate-review-round1-output.txt。
+`npm run check`：最新一次 exit 0；133 项行为测试全部通过，12 项契约检查全部通过。最初实现的 124 项结果保留于 gate-review-check-output.txt；第 1 轮新增边界验证结果保留于 gate-review-round1-output.txt。
 `node scripts/gate-projection-diagnosis.mjs`：exit 0。
 
 对照输出：旧摘要通道 storesReview=false；结构化通道 storesReview=true；lastRecord=gate-review；事件序号从 1 更新到 2。
@@ -35,8 +35,14 @@
 - 混合 Gate 结果逐项显示各自状态，不用总报告的 blocked 覆盖各 Gate 的 pass/fail。
 - 未改动宿主源代码，磁盘目标代码戳仍为 d22f7336；没有调用外部模型。
 
+## 第 2 轮追加验收读回
+
+- 会话工具新增 `Gate 验收记录`，直接打印已保存的状态、通过数、当前契约 ID、完整哈希和逐项证据数。
+- 未提交、匹配错误、通过、失败、阻塞、无效均有回归覆盖。读回不执行新的验收，也不改动会话记录。
+- 本轮 133 项行为测试、12 项契约检查全部通过；结果保留于 gate-review-round2-output.txt。
+
 ## 当前运行时尚未加载本次改动
 
-核验时运行中的 `coach_session_task` 代码戳为 6ccda982；磁盘的新代码戳为 d22f7336。
+核验时运行中的 `coach_session_task` 代码戳为 6ccda982；第 2 轮磁盘的新代码戳为 bfb59d26（原第 1 轮 d22f7336 是当时的历史版本）。
 
 因此本次实现已通过本地检查，但不能声称真实 DSH 中的 Gate 报告已入库。需宿主加载新代码后，重新生成带完整哈希的契约并提交真实 Gate 证据，再核对真实界面。目标保持 active，不标记整体完成。

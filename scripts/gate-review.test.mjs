@@ -1,7 +1,7 @@
 // Offline regression fixtures, NOT product acceptance evidence.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, buildTaskContract, coachRecordOf, coachRecordLine, reviewTaskContract, applyCoachSessionEvent, coachTaskSchema } from '../lib/index.js'
+import { apply, buildTaskContract, coachRecordOf, coachRecordLine, reviewTaskContract, applyCoachSessionEvent, coachTaskSchema, registerCoachProjection } from '../lib/index.js'
 
 const contract = (acceptance = ['fixture criterion']) => buildTaskContract({ goal: 'Gate persistence fixture', category: 'feature', acceptance })
 const evidence = (c, status = 'pass') => c.gates.map(g => ({ gateId: g.id, status, note: 'Offline regression fixture', evidenceRef: 'fixture://evidence', source: 'fixture source', command: 'fixture command' }))
@@ -170,4 +170,44 @@ test('a claimed pass with only a note is a durable failure, not accepted evidenc
   assert.equal(state.review.passed, 0)
   assert.ok(state.review.results.every(result => result.status === 'fail'))
   assert.ok(state.review.results.every(result => result.evidenceRef === '' && result.command === '' && result.source === ''))
+})
+
+for (const [status, label] of [['pass', '通过'], ['fail', '失败'], ['blocked', '阻塞'], ['invalid', '无效']]) {
+  test(`session tool reads back the stored Gate status ${status}`, async () => {
+    const tools = new Map()
+    const dispose = apply({ tools: { register(tool) { tools.set(tool.name, tool); return () => {} } } })
+    const c = contract()
+    const state = save(init(c), c, evidence(c, status === 'invalid' ? 'unknown' : status))
+    registerCoachProjection({ register() { return () => {} }, stateOf(_session, key) {
+      return key === 'coachTask' ? state : key === 'goal' ? { current: { goal: { objective: 'Gate fixture' } } } : null
+    } })
+    try {
+      const output = await tools.get('coach_session_task').execute({}, { ctx: {}, agent: { session: { id: 'session-gate-fixture' } } })
+      assert.match(output.text, new RegExp(`Gate 验收记录：${label}`))
+      assert.ok(output.text.includes(c.id))
+      assert.ok(output.text.includes(c.integrity.hash))
+      assert.match(output.text, /逐项证据 4 项/)
+    } finally { dispose() }
+  })
+}
+
+test('session readback distinguishes unsubmitted and mismatched stored reports', async () => {
+  const tools = new Map()
+  const dispose = apply({ tools: { register(tool) { tools.set(tool.name, tool); return () => {} } } })
+  const c = contract()
+  let state = init(c)
+  registerCoachProjection({ register() { return () => {} }, stateOf(_session, key) {
+    return key === 'coachTask' ? state : key === 'goal' ? { current: { goal: { objective: 'Gate fixture' } } } : null
+  } })
+  const tool = tools.get('coach_session_task')
+  const exec = { ctx: {}, agent: { session: { id: 'session-gate-fixture' } } }
+  try {
+    assert.match((await tool.execute({}, exec)).text, /Gate 验收记录：未提交/)
+    state = save(init(c), c)
+    state.review = { ...state.review, contractHash: 'wrong-hash' }
+    const output = (await tool.execute({}, exec)).text
+    assert.match(output, /Gate 验收记录：无效/)
+    assert.match(output, /完整性哈希不匹配/)
+    assert.doesNotMatch(output, /Gate 验收记录：通过/)
+  } finally { dispose() }
 })
