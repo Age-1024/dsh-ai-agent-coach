@@ -208,3 +208,13 @@ test('merely mentioning the marker is not a parse failure', () => {
   const broken = applyCoachSessionEvent(state, { type: 'tool/result', seq: 12, data: { message: { content: [{ type: 'text', text: brokenText }] } } })
   assert.equal(broken.diagnostics.lastKind, 'unparseable')
 })
+test('the code stamp identifies the code that is actually loaded', async () => {
+  const { codeStamp } = await import('../lib/index.js')
+  const { readFileSync } = await import('node:fs')
+  const { createHash } = await import('node:crypto')
+  const disk = createHash('sha256').update(readFileSync(new URL('../lib/index.js', import.meta.url), 'utf8')).digest('hex').slice(0, 8)
+  // Imported in this process, so the stamp must equal the file on disk. In the live
+  // Host a mismatch is exactly the "my edit is not running" signal.
+  assert.equal(codeStamp, disk)
+  assert.match(codeStamp, /^[0-9a-f]{8}$/)
+})

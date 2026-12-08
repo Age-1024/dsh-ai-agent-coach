@@ -45,3 +45,5 @@
 唯一的硬阻塞是**宿主代码未加载**。重启 DSH 后，用这两步自证：
 1. 调 `coach_record_decision`（新工具）——出现即说明宿主已是新代码；
 2. 带 `judgeRoute` 跑 `coach_evolution_arena`——若出现「进化竞技场完成…」说明两两比较与解析修复都通了；若仍报 `first reply was not valid JSON`，说明还是旧代码。
+
+> **过期声明（更新于验收轮）**：本文「真实裁判从未跑通」已不成立，实测已 decided；测试数由 86 增至 95+。当前事实见 `docs/acceptance-report.md`。
