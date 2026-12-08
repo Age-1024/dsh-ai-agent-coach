@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## [0.8.0] - 2026-12-07
+
+### Added
+
+- Left dashboard now displays the currently mounted DSH Session binding.
+- Right Coach tab remains tied to the same Session and shares its next-action controls.
+- A clear “current conversation” badge reduces ambiguity when multiple conversations are open.
+
 ## [0.7.0] - 2026-12-07
 
 ### Added
