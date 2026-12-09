@@ -211,7 +211,7 @@ window.__ModuleLoader__.load({
       const tone = arena.status === 'decided' ? ' on' : ''
       const line = arena.status === 'decided'
         ? `胜者「${arena.bestAgent}」在第 ${arena.decidedAt || '?'} 代由裁判评出（${arena.bestScore}）`
-        : arena.status === 'degraded' ? '没有有效的裁判评分：只给出本地参考分，未淘汰、未产生胜者'
+        : arena.status === 'degraded' ? arena.directionOnly ? '裁判已完成方向排名，但采用门槛未通过：不能作为可交付结论' : '没有有效的裁判评分：只给出本地参考分，未淘汰、未产生胜者'
           : '候选不足或无效：未进行评分'
       return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
         h('div', { className: 'aac-card-head' }, h('h2', null, '竞技记录'), h('span', { className: `aac-tag${tone}` }, arena.status)),
