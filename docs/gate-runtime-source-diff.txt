@@ -1,0 +1,405 @@
+﻿diff --git a/client/client.js b/client/client.js
+index c717710..3fba1d7 100644
+--- a/client/client.js
++++ b/client/client.js
+@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
+   factory: (require) => {
+     const module = { exports: {} }
+     const React = require('react')
+-    const { createElement: h, useState } = React
++    const { createElement: h, useState, useEffect, useSyncExternalStore } = React
+ 
+     const NAME = 'dsh-ai-agent-coach'
+     const PANEL_ID = 'ai-agent-coach'
+@@ -102,6 +102,19 @@ window.__ModuleLoader__.load({
+     // Everything the coach shows about a session comes from the Host's own
+     // projections on that session's list row: `goal`, `todos`, and the coach
+     // record this plugin's Host half folds from its tools.
++    const reviewLabels = { pass: '通过', fail: '失败', blocked: '阻塞', invalid: '无效' }
++    function reviewOf(coach) {
++      const invalid = (reason) => ({ status: 'invalid', results: [], errors: [reason], summary: reason })
++      if (coach?.reviewIssue) return invalid(coach.reviewIssue)
++      const report = coach?.review
++      if (!report) return null
++      const contract = coach?.contract
++      if (!contract || report.contractId !== contract.id || !contract.contractHash || report.contractHash !== contract.contractHash) return invalid('报告与当前契约 ID 或完整性哈希不匹配')
++      if (!reviewLabels[report.status]) return invalid('报告状态无效')
++      return report
++    }
++    function reviewLabel(review) { return review ? reviewLabels[review.status] || '无效' : '未提交' }
++
+     function sessionFacts(row) {
+       const values = row?.projectionValues
+       const todos = values?.todos
+@@ -124,7 +137,7 @@ window.__ModuleLoader__.load({
+       const progress = listed
+         ? { state: 'listed', total: listed.length, done: listed.filter((item) => item.status === 'completed').length }
+         : todos === null ? { state: 'none', total: 0, done: 0 } : { state: 'unloaded', total: 0, done: 0 }
+-      return { goal: typeof goal === 'string' && goal ? goal : '', todos: listed, progress, coach, next: nextStepOf(listed ?? todos, goal) }
++      return { goal: typeof goal === 'string' && goal ? goal : '', todos: listed, progress, coach, review: reviewOf(coach), next: nextStepOf(listed ?? todos, goal) }
+     }
+     function progressLabel(progress) {
+       if (progress.state === 'listed') return `本轮待办 ${progress.done}/${progress.total}`
+@@ -147,13 +160,13 @@ window.__ModuleLoader__.load({
+                 h('div', { className: 'aac-row-sum' },
+                   h('span', null, progressLabel(facts.progress)),
+                   facts.next.kind === 'continue' ? h('span', { className: 'doing' }, `进行中：${facts.next.text}`) : null,
+-                  h('span', null, '独立验收：未开始')))
++                  h('span', null, `独立验收：${reviewLabel(facts.review)}`)))
+             }))
+             : h('div', { className: 'aac-empty' }, ready ? '暂无会话，新建会话并输入目标即可开始。' : '会话数据未就绪，请检查连接或稍后重试。')),
+         h('p', { className: 'aac-note' }, '「本轮未列出待办」表示 AI 本轮没有记录步骤，「待办未加载」表示进度数据尚未同步。验收通过只会来自独立评审。'))
+     }
+ 
+-    function ContractCard({ contract }) {
++    function ContractCard({ contract, review }) {
+       if (!contract) {
+         return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+           h('div', { className: 'aac-card-head' }, h('h2', null, '契约'), h('span', null, '尚未生成')),
+@@ -164,14 +177,28 @@ window.__ModuleLoader__.load({
+       return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+         h('div', { className: 'aac-card-head' }, h('h2', null, '契约'), h('span', null, `${contract.categoryLabel} · ${contract.stages.length} 阶段 / ${contract.gates.length} Gate`)),
+         h('div', { className: 'aac-list' },
++          h('p', { className: 'aac-note', style: { padding: '6px 8px' } }, `Gate 验收：${reviewLabel(review)}${review && Number.isFinite(review.total) ? ` · ${review.passed}/${review.total} 通过` : ''}`),
++          review?.summary ? h('p', { className: 'aac-note', style: { padding: '0 8px' } }, review.summary) : null,
++          review?.errors?.length ? h('p', { className: 'aac-note', style: { padding: '0 8px' } }, `错误：${review.errors.join('；')}`) : null,
+           h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '阶段'), contract.stages.map((stage) => h('div', { className: 'aac-step', key: `s-${stage.order}` },
+             h('span', { className: 'aac-idx' }, stage.order),
+             h('div', null, h('span', { className: 'aac-step-name' }, stage.title)),
+             h('span', { className: 'aac-tag' }, '待证据')))),
+-          h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '独立 Gate（每个都需要可复核证据）'), contract.gates.map((gate) => h('div', { className: 'aac-step', key: `g-${gate.id}` },
+-            h('span', { className: 'aac-idx' }, '◻'),
+-            h('div', null, h('span', { className: 'aac-step-name' }, `${gate.id} · ${gate.title}`), h('span', { className: 'aac-step-sub' }, `需要：${gate.evidence}`)),
+-            h('span', { className: 'aac-tag' }, '未提交'))))))
++          h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '独立 Gate（每个都需要可复核证据）'), contract.gates.map((gate) => {
++            const result = review?.results?.find((item) => item.gateId === gate.id)
++            const status = result?.status || (review?.status === 'invalid' ? 'invalid' : null)
++            return h('div', { className: 'aac-step', key: `g-${gate.id}` },
++              h('span', { className: 'aac-idx' }, status === 'pass' ? '✓' : status ? '!' : '◻'),
++              h('div', null,
++                h('span', { className: 'aac-step-name' }, `${gate.id} · ${gate.title}`),
++                h('span', { className: 'aac-step-sub' }, `需要：${gate.evidence}`),
++                result?.evidence ? h('span', { className: 'aac-step-sub' }, `证据：${result.evidence}`) : null,
++                result?.evidenceRef ? h('span', { className: 'aac-step-sub' }, `证据引用：${result.evidenceRef}`) : null,
++                result?.source ? h('span', { className: 'aac-step-sub' }, `来源：${result.source}`) : null,
++                result?.command ? h('span', { className: 'aac-step-sub' }, `命令：${result.command}`) : null,
++                result?.error ? h('span', { className: 'aac-step-sub' }, `错误：${result.error}`) : null),
++              h('span', { className: 'aac-tag' }, status ? reviewLabels[status] || '无效' : '未提交'))
++          }))))
+     }
+ 
+     function ArenaCard({ arena }) {
+@@ -312,7 +339,7 @@ window.__ModuleLoader__.load({
+         h('div', { className: 'aac-stats' },
+           h('div', { className: 'aac-stat' }, h('small', null, '本轮待办'), h('b', null, facts.progress.state === 'listed' ? `${facts.progress.done} / ${facts.progress.total}` : progressLabel(facts.progress))),
+           h('div', { className: 'aac-stat' }, h('small', null, '会话状态'), h('b', null, row.running ? '最近报告：运行中' : row.blank ? '等待输入' : '最近报告：空闲')),
+-          h('div', { className: 'aac-stat' }, h('small', null, '独立验收'), h('b', null, '未开始'))),
++          h('div', { className: 'aac-stat' }, h('small', null, '独立验收'), h('b', null, reviewLabel(facts.review)))),
+         h('div', { className: 'aac-guide' },
+           h('small', null, '教练建议的下一步'),
+           h('p', { className: 'aac-guide-step' }, facts.next.text || '暂无'),
+@@ -325,7 +352,7 @@ window.__ModuleLoader__.load({
+               h('div', null, h('span', { className: 'aac-step-name' }, cleanStepText(item.content)), h('span', { className: 'aac-step-sub' }, item.status === 'in_progress' ? 'AI 报告：进行中' : item.status === 'completed' ? 'AI 报告：已完成，待独立验收' : 'AI 报告：待开始')),
+               h('span', { className: 'aac-tag' + (item.status === 'in_progress' ? ' on' : '') }, item.status === 'in_progress' ? '进行中' : item.status === 'completed' ? '待验收' : '待开始'))))
+             : h('div', { className: 'aac-empty' }, facts.progress.state === 'unloaded' ? '这个会话的进度数据尚未同步。' : '本轮 AI 还没有记录步骤。')),
+-        h(ContractCard, { contract: facts.coach?.contract || null }),
++        h(ContractCard, { contract: facts.coach?.contract || null, review: facts.review }),
+         h(ArenaCard, { arena: facts.coach?.arena || null }),
+         h(DecisionsCard, { decisions: facts.coach?.decisions, agents: facts.coach?.agents, metrics: facts.coach?.metrics }),
+         h(JudgingCard, { arena: facts.coach?.arena || null, decisions: facts.coach?.decisions }),
+@@ -333,6 +360,59 @@ window.__ModuleLoader__.load({
+         h('div', { className: 'aac-foot' }, `Session ${row.id}`))
+     }
+ 
++    const noopSubscribe = () => () => {}
++    const emptySnapshot = () => undefined
++    function observeProjectionSources(sessions, id, ready, failed) {
++      let reference = null
++      let active = true
++      try {
++        reference = sessions.retain(id, { source: 'controllerOperation' })
++        const initialRead = typeof sessions.refreshProjections === 'function' ? sessions.refreshProjections(id) : Promise.resolve()
++        Promise.all([reference.ready, initialRead]).then(([binding]) => {
++          if (!active) return
++          try {
++            const projections = (binding || reference.binding)?.session?.projections
++            if (!projections || typeof projections.faceOf !== 'function') throw new Error('会话没有实时投影通道')
++            ready({ id, faces: Object.fromEntries(['coachTask', 'goal', 'todos'].map((key) => [key, projections.faceOf(key)])) })
++          } catch (error) { failed(error) }
++        }, (error) => { if (active) failed(error) })
++      } catch (error) { failed(error) }
++      return () => { active = false; reference?.release() }
++    }
++    function liveProjectionRow(row, faces, values) {
++      const projectionValues = { ...(row.projectionValues || {}) }
++      for (const key of ['coachTask', 'goal', 'todos']) {
++        if (faces?.[key] && values[key] !== undefined) projectionValues[key] = values[key]
++      }
++      return { ...row, projectionValues }
++    }
++    function useProjectionSnapshot(face) {
++      return useSyncExternalStore(face ? (listener) => face.subscribe(listener) : noopSubscribe, face ? () => face.getSnapshot() : emptySnapshot, emptySnapshot)
++    }
++    function LiveReport({ row, onBack, onOpen }) {
++      // The list is only a metadata/initial snapshot. A retained Session face is
++      // the authoritative changing projection source for an open report.
++      if (typeof useEffect !== 'function' || typeof useSyncExternalStore !== 'function') return h(Report, { row, onBack, onOpen })
++      const [live, setLive] = useState({ id: null, faces: null, error: null })
++      useEffect(() => {
++        if (!sessionsBridge || typeof sessionsBridge.retain !== 'function') {
++          setLive({ id: row.id, faces: null, error: '实时投影服务未连接；当前仅为列表快照' })
++          return undefined
++        }
++        setLive({ id: row.id, faces: null, error: null })
++        return observeProjectionSources(sessionsBridge, row.id,
++          (value) => setLive({ ...value, error: null }),
++          (error) => setLive({ id: row.id, faces: null, error: error?.message || String(error) }))
++      }, [row.id])
++      const faces = live.id === row.id ? live.faces : null
++      const values = { coachTask: useProjectionSnapshot(faces?.coachTask), goal: useProjectionSnapshot(faces?.goal), todos: useProjectionSnapshot(faces?.todos) }
++      const current = liveProjectionRow(row, faces, values)
++      const seq = values.coachTask?.updatedSeq
++      return h('div', null,
++        h('p', { className: 'aac-note' }, live.id === row.id && live.error ? `实时同步失败：${live.error}` : faces ? values.coachTask === undefined ? '实时投影已订阅，等待数据；暂显示列表快照' : `实时投影已订阅${Number.isFinite(seq) ? ` · 记录事件 #${seq}` : ''}` : '实时投影连接中；暂显示列表快照'),
++        h(Report, { row: current, onBack, onOpen }))
++    }
++
+     function App({ useSessions, useWorkspaces }) {
+       const snapshot = typeof useSessions === 'function' ? useSessions((state) => state) : null
+       const workspaces = typeof useWorkspaces === 'function' ? useWorkspaces((state) => state) : null
+@@ -352,7 +432,7 @@ window.__ModuleLoader__.load({
+             h('h1', { className: 'aac-title' }, selected ? '会话整体报告' : 'AI 教练 · 会话总览')),
+           // No back control on the overview: a permanently disabled button is noise.
+           selected ? h('div', { className: 'aac-acts' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => setSelectedId(null) }, '← 返回大盘')) : null),
+-        selected ? h(Report, { row: selected, onBack: () => setSelectedId(null), onOpen: (id) => { if (typeof openSessionBridge === 'function') openSessionBridge(id) } }) : h(Overview, { rows, ready, onOpen: setSelectedId })))
++        selected ? h(LiveReport, { row: selected, onBack: () => setSelectedId(null), onOpen: (id) => { if (typeof openSessionBridge === 'function') openSessionBridge(id) } }) : h(Overview, { rows, ready, onOpen: setSelectedId })))
+     }
+ 
+     // Entry points: the left sidebar panel (main column) and the Session header
+@@ -364,10 +444,11 @@ window.__ModuleLoader__.load({
+ 
+     let selectPanel = null
+     let openSessionBridge = null
++    let sessionsBridge = null
+     let cssInjected = false
+     function injectCss() { if (cssInjected || typeof document === 'undefined') return; const style = document.createElement('style'); style.setAttribute('data-dsh-ai-agent-coach', ''); style.textContent = CSS; document.head.appendChild(style); cssInjected = true }
+     const name = NAME
+-    const inject = ['slots', 'layout', 'uiWorkspace']
++    const inject = ['slots', 'layout', 'uiWorkspace', 'sessions']
+     function apply(ctx) {
+       // The client service catalog documents these as `ctx.layout` / `ctx.uiWorkspace`,
+       // which means they are injected services: declaring them in `inject` is what
+@@ -377,6 +458,7 @@ window.__ModuleLoader__.load({
+       selectPanel = typeof layout?.selectPanel === 'function' ? layout.selectPanel.bind(layout) : null
+       const workspace = ctx?.uiWorkspace || ctx?.get?.('uiWorkspace') || null
+       openSessionBridge = typeof workspace?.openSession === 'function' ? workspace.openSession.bind(workspace) : null
++      sessionsBridge = ctx?.sessions || ctx?.get?.('sessions') || null
+       injectCss()
+       if (!ctx?.slots?.inject || !ctx?.slots?.register) return
+       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, (props = {}) => h(App, { useSessions: props.useSessions, useWorkspaces: props.useWorkspaces })))
+@@ -386,7 +468,7 @@ window.__ModuleLoader__.load({
+     module.exports = { name, inject, apply }
+     // Exposed for the render tests so the guidance rule and the two views are
+     // checked directly, without needing a live React state machine.
+-    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, JudgingCard, DecisionsCard }
++    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, LiveReport, observeProjectionSources, liveProjectionRow, JudgingCard, DecisionsCard }
+     return module.exports
+   }
+ })
+diff --git a/lib/index.js b/lib/index.js
+index 118bf6d..bccfd15 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -40,6 +40,27 @@ const contractRecordSchema = z.object({
+   stages: z.array(stageSchema),
+   gates: z.array(gateSchema),
+   acceptance: z.array(z.string()),
++  contractHash: z.string().nullable().optional(),
++})
++const gateReviewSchema = z.object({
++  schema: z.literal('dsh-ai-agent-coach/gate-review/v1'),
++  contractId: z.string(),
++  contractHash: z.string().nullable(),
++  contractTitle: z.string(),
++  status: z.enum(['pass', 'fail', 'blocked', 'invalid']),
++  score: z.number(),
++  passed: z.number(),
++  failed: z.number(),
++  blocked: z.number(),
++  invalid: z.number().optional(),
++  total: z.number(),
++  results: z.array(z.object({
++    gateId: z.string(), title: z.string(),
++    status: z.enum(['pass', 'fail', 'blocked', 'invalid']),
++    evidence: z.string(), evidenceRef: z.string(), source: z.string(), command: z.string(), error: z.string(),
++  })),
++  errors: z.array(z.string()).optional(),
++  summary: z.string(),
+ })
+ const arenaRecordSchema = z.object({
+   status: z.string(),
+@@ -77,6 +98,8 @@ const agentSchema = z.object({
+ })
+ export const coachTaskSchema = z.object({
+   contract: contractRecordSchema.nullable(),
++  review: gateReviewSchema.nullable().optional(),
++  reviewIssue: z.string().nullable().optional(),
+   arena: arenaRecordSchema.nullable(),
+   decisions: z.array(decisionSchema).max(60),
+   agents: z.array(agentSchema).max(30),
+@@ -107,6 +130,7 @@ export function coachRecordOf(contract) {
+       stages: contract.stages.map((stage) => ({ order: stage.order, title: stage.title })),
+       gates: contract.gates.map((gate) => ({ id: gate.id, title: gate.title, evidence: gate.evidence })),
+       acceptance: contract.acceptance,
++      contractHash: contract.integrity?.hash || null,
+     },
+   }
+ }
+@@ -176,7 +200,10 @@ function applyCoachRecord(base, record, seq, channel) {
+   let next
+   if (record.kind === 'contract') {
+     const parsed = contractRecordSchema.safeParse(record.contract)
+-    if (parsed.success) next = { ...note('contract'), contract: parsed.data, updatedSeq: seq }
++    if (parsed.success) {
++      const sameContract = base.contract?.id === parsed.data.id && Boolean(parsed.data.contractHash) && base.contract?.contractHash === parsed.data.contractHash
++      next = { ...note('contract'), contract: parsed.data, review: sameContract ? base.review || null : null, reviewIssue: null, updatedSeq: seq }
++    }
+     else next = { ...note('contract', null, parsed.error?.issues?.slice(0, 3)?.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('；') || 'schema failed'), updatedSeq: base.updatedSeq }
+   } else if (record.kind === 'arena') {
+     const parsed = arenaRecordSchema.safeParse(record.arena)
+@@ -188,6 +215,26 @@ function applyCoachRecord(base, record, seq, channel) {
+         : base.metrics
+       next = { ...note('arena'), arena: parsed.data, decisions: withDecisions(decisions), agents: [...(base.agents || []), ...agents].slice(-30), metrics, updatedSeq: seq }
+     } else next = { ...note('arena', null, parsed.error?.issues?.slice(0, 4)?.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('；') || 'schema failed'), updatedSeq: base.updatedSeq }
++  } else if (record.kind === 'gate-review') {
++    const parsed = gateReviewSchema.safeParse(record.report)
++    let issue = parsed.success ? null : 'Gate 报告结构无效'
++    const report = parsed.success ? parsed.data : null
++    if (report && (!base.contract || report.contractId !== base.contract.id)) issue = 'Gate 报告不属于当前契约 ID'
++    else if (report && (!base.contract.contractHash || report.contractHash !== base.contract.contractHash)) issue = 'Gate 报告与当前完整契约哈希不匹配；旧契约需重新生成'
++    else if (report && report.status !== 'invalid') {
++      const ids = report.results.map((item) => item.gateId)
++      const expected = base.contract.gates.map((gate) => gate.id)
++      if (new Set(ids).size !== ids.length || ids.length !== expected.length || expected.some((id) => !ids.includes(id))) issue = 'Gate 报告的逐项结果与当前契约 Gate 不一致'
++      else if (report.results.some((item) => item.status === 'pass' && !(item.evidence && (item.evidenceRef || item.source || item.command)))) issue = 'Gate 报告缺少通过项的证据引用'
++      else {
++        const counts = Object.fromEntries(['pass', 'fail', 'blocked', 'invalid'].map((status) => [status, report.results.filter((item) => item.status === status).length]))
++        const status = counts.invalid ? 'invalid' : counts.blocked ? 'blocked' : counts.fail ? 'fail' : ids.length ? 'pass' : 'fail'
++        if (report.status !== status || report.total !== ids.length || report.passed !== counts.pass || report.failed !== counts.fail || report.blocked !== counts.blocked) issue = 'Gate 报告汇总与逐项结果矛盾'
++      }
++    }
++    next = issue
++      ? { ...note('gate-review', null, issue), review: null, reviewIssue: issue, updatedSeq: seq }
++      : { ...note('gate-review'), review: report, reviewIssue: null, updatedSeq: seq }
+   } else if (record.kind === 'decision') {
+     const parsed = decisionSchema.safeParse(record.decision)
+     if (parsed.success) next = { ...note('decision'), decisions: withDecisions([parsed.data]), updatedSeq: seq }
+@@ -228,7 +275,7 @@ export function registerCoachProjection(registry, disposers = []) {
+     init: () => null,
+     apply: applyCoachSessionEvent,
+     wire: { viewSchema: coachTaskSchema, view: (state) => state },
+-    stateVersion: 1,
++    stateVersion: 2,
+   })
+   if (typeof dispose === 'function') disposers.push(dispose)
+   return true
+@@ -492,6 +539,7 @@ export function reviewTaskContract(contractInput, evidenceInput) {
+     return {
+       schema: 'dsh-ai-agent-coach/gate-review/v1',
+       contractId: text(contractInput?.id, 'invalid-contract'),
++      contractHash: typeof contractInput?.integrity?.hash === 'string' ? contractInput.integrity.hash : null,
+       contractTitle: text(contractInput?.title, 'Invalid contract'),
+       status: 'invalid',
+       score: 0,
+@@ -535,6 +583,7 @@ export function reviewTaskContract(contractInput, evidenceInput) {
+   return {
+     schema: 'dsh-ai-agent-coach/gate-review/v1',
+     contractId: text(contract.id, 'unknown-contract'),
++    contractHash: contract.integrity.hash,
+     contractTitle: text(contract.title, 'Untitled contract'),
+     status,
+     score,
+@@ -1386,6 +1435,8 @@ const sessionTaskTool = {
+             updatedSeq: state?.updatedSeq ?? null,
+             seen: state?.seen ?? 0,
+             diagnostics: state?.diagnostics || null,
++            review: state?.review && state?.contract && state.review.contractId === state.contract.id && state.contract.contractHash && state.review.contractHash === state.contract.contractHash ? state.review : null,
++            reviewIssue: state?.reviewIssue || (state?.review && (!state?.contract?.contractHash || state.review.contractId !== state.contract?.id || state.review.contractHash !== state.contract?.contractHash) ? '报告与当前契约 ID 或完整性哈希不匹配' : null),
+           }
+       }
+     } catch (error) { panel = { registered: false, error: error?.message || String(error) } }
+@@ -1394,6 +1445,14 @@ const sessionTaskTool = {
+       : panel.registered
+         ? `面板记录：已注册；契约${panel.hasContract ? '已生成' : '尚未生成'}，竞技${panel.hasArena ? '已有记录' : '尚未运行'}，抉择 ${panel.decisions} 条${panel.updatedSeq === null ? '' : `，更新于事件 #${panel.updatedSeq}`}；收到记录 ${panel.seen} 条${panel.diagnostics ? `，最近一次 ${panel.diagnostics.lastKind}${panel.diagnostics.lastRejected ? `（被拒：${String(panel.diagnostics.lastRejected).slice(0, 120)}）` : ''}${panel.diagnostics.lastDetail ? `（原文：${String(panel.diagnostics.lastDetail).slice(0, 80)}）` : ''}` : ''}`
+         : '面板记录：**未注册**——界面看不到契约与竞技记录。需要重启 DSH 让插件新代码生效。'
++    const gateLabels = { pass: '通过', fail: '失败', blocked: '阻塞', invalid: '无效' }
++    const gateLine = !panel?.registered
++      ? 'Gate 验收记录：无法读取（投影未注册或不可用）'
++      : panel.reviewIssue
++        ? `Gate 验收记录：无效；${panel.reviewIssue}`
++        : panel.review
++          ? `Gate 验收记录：${gateLabels[panel.review.status] || '无效'}；${panel.review.passed}/${panel.review.total} 通过；契约 ${panel.review.contractId}；哈希 ${panel.review.contractHash}；逐项证据 ${panel.review.results.length} 项`
++          : 'Gate 验收记录：未提交'
+     // The stamp names the code that is actually running, so a stale Host is visible
+     // instead of being mistaken for a broken fix.
+     const stampLine = `代码戳：${codeStamp}（与 lib/index.js 当前的 sha256 前 8 位比对即可判断是否需要重启）`
+@@ -1417,8 +1476,8 @@ const sessionTaskTool = {
+       ? `目标投影诊断：session=${goalShape.sessionId || '无'}；state${goalShape.undefinedState ? '未注册' : `键=[${(goalShape.keys || []).join(',')}]`}；current${goalShape.currentIsNull === null ? '无法判断' : goalShape.currentIsNull ? '为空' : '有值'}${goalShape.failure ? `；折叠失败：${goalShape.failure}` : ''}${goalShape.error ? `；错误：${goalShape.error}` : ''}`
+       : null
+     let text
+-    if (task.status === 'blocked') text = [`无法读取本会话的任务：${task.blockedReason}。`, goalLine, panelLine, stampLine].filter(Boolean).join('\n')
+-    else if (task.status === 'no-goal') text = ['这个会话还没有目标。先写下要完成的目标，教练才能拆解阶段与验收条件。', goalLine, panelLine, stampLine].filter(Boolean).join('\n')
++    if (task.status === 'blocked') text = [`无法读取本会话的任务：${task.blockedReason}。`, goalLine, panelLine, gateLine, stampLine].filter(Boolean).join('\n')
++    else if (task.status === 'no-goal') text = ['这个会话还没有目标。先写下要完成的目标，教练才能拆解阶段与验收条件。', goalLine, panelLine, gateLine, stampLine].filter(Boolean).join('\n')
+     else {
+       const progress = task.progress.state === 'none' ? '本轮未列出待办'
+         : task.progress.state === 'unloaded' ? '待办未同步'
+@@ -1432,6 +1491,7 @@ const sessionTaskTool = {
+         '阶段：' + task.contract.stages.map((stage) => `${stage.order}. ${stage.title}`).join(' → '),
+         '验收 Gate：' + task.contract.gates.map((gate) => `${gate.id}（${gate.evidence}）`).join('；'),
+         panelLine,
++        gateLine,
+         stampLine,
+         '进度是 AI 自报，不等于验收；通过需要每个 Gate 的真实证据与独立评审。',
+       ].filter(Boolean).join('\n')
+@@ -1616,10 +1676,12 @@ const REVIEW_OUTPUT = {
+     properties: {
+       text: { type: 'string' },
+       report: { type: 'object', additionalProperties: true },
++      coachRecord: { type: 'object', additionalProperties: true },
+     },
+-    required: ['text', 'report'],
++    required: ['text', 'report', 'coachRecord'],
+   },
+   render: (_args, value) => [{ type: 'text', text: value?.text || '' }],
++  presentationMeta: (_args, value) => ({ coachRecord: value.coachRecord }),
+ }
+ 
+ const contractTool = {
+@@ -1804,9 +1866,11 @@ const reviewTool = {
+     },
+   },
+   output: REVIEW_OUTPUT,
+-  execute: async (args) => {
++  execute: async (args, exec) => {
++    ensureCoachProjection(exec?.ctx)
+     const report = reviewTaskContract(args?.contract, args?.evidence)
+-    return { text: report.summary, report }
++    const coachRecord = { kind: 'gate-review', report }
++    return { text: `${report.summary}\n\n${coachRecordLine(coachRecord)}`, report, coachRecord }
+   },
+ }
+ 
+diff --git a/package.json b/package.json
+index bffd4ee..0413ed7 100644
+--- a/package.json
++++ b/package.json
+@@ -81,7 +81,7 @@
+   },
+   "scripts": {
+     "smoke": "node scripts/smoke.mjs",
+-    "check": "npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs && node docs/verification-check.mjs"
++    "check": "npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs scripts/gate-review.test.mjs && node docs/verification-check.mjs"
+   },
+   "publishConfig": {
+     "access": "public",

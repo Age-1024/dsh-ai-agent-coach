@@ -1,0 +1,227 @@
+﻿
+> dsh-ai-agent-coach@0.9.0 check
+> npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs scripts/gate-review.test.mjs && node docs/verification-check.mjs
+
+
+> dsh-ai-agent-coach@0.9.0 smoke
+> node scripts/smoke.mjs
+
+{
+  "ok": true,
+  "package": "dsh-ai-agent-coach",
+  "version": "0.9.0",
+  "contractId": "coach-feature-增加健康检查接口",
+  "gateScore": 100
+}
+✔ pairwise judging decides a winner and records the verdict basis (2.8762ms)
+✔ the judge answer is small: it names a winner and quotes, never scores (0.4947ms)
+✔ a pair verdict without a citation is unsupported and cannot decide the run (6.5048ms)
+✔ a fabricated citation is not accepted as support (0.6094ms)
+✔ a prose reply is retried once, then reported as unparseable rather than guessed (0.538ms)
+✔ offspring are requested separately, so a long answer cannot break judging (0.5843ms)
+✔ the winner of a pair run carries the owner standard in the record (0.4659ms)
+✔ every candidate must appear in the comparisons (0.5804ms)
+✔ fewer than two candidates is blocked, not invented (0.2006ms)
+✔ without a judge there is no elimination and no winner (0.2189ms)
+✔ the autonomous coach records where each candidate came from (1.4799ms)
+✔ pair voting turns into a score in code, not in the model (0.1346ms)
+✔ a tie splits the comparison instead of inventing a winner (0.0903ms)
+✔ the pair request carries only ids, output and evidence — no self-scoring field (0.0855ms)
+✔ a closed hard gate keeps the winner as direction only (0.2574ms)
+✔ an open hard gate lets the winner be adopted (0.2195ms)
+✔ without a gate report the run says the gate was never checked (0.2314ms)
+✔ calibration refuses to tune on too few human decisions (0.2342ms)
+✔ calibration proposes weights from what the owner actually chose (0.9587ms)
+✔ calibration never lets safety fall below its floor (0.2389ms)
+✔ a closed Gate is not reported as a failed judge (0.3056ms)
+✔ a failed judge is reported as failed, with no direction winner (0.3064ms)
+✔ the record counts how many judge calls were made (0.2134ms)
+✔ a direction-only run never claims the scores were local reference scores (0.2835ms)
+✔ a degraded round records reference scores, never a judge decision (0.3564ms)
+✔ the plugin claims exactly the surfaces the client exposes (2.0948ms)
+✔ every registered slot renders and its handlers run (1.7585ms)
+✔ overview lists one row per user session with that session own progress (0.5845ms)
+✔ the report shows that session goal, its steps and its next action (0.8922ms)
+✔ the report explains where contract and arena records come from (0.3011ms)
+✔ the report shows the contract and arena record once the Host has them (0.3913ms)
+✔ without a coach record the report says so instead of inventing one (1.0134ms)
+✔ a degraded arena record never reads as a winner (0.2275ms)
+✔ clicking the session name opens that conversation (0.5111ms)
+✔ the decision chain shows judge and human choices with their reasons (0.5185ms)
+✔ without decisions the chain says so (0.2146ms)
+✔ the header button switches the main column to this panel (0.152ms)
+✔ the header button is absent inside subagent sessions and unknown ids (0.1339ms)
+✔ without the Host hooks the panel degrades instead of crashing (0.1943ms)
+✔ the plugin never sends, never writes a draft and stores nothing locally (0.1516ms)
+✔ the header button uses the injected layout service (0.1214ms)
+✔ the client declares the services it actually uses (0.0836ms)
+✔ the report has exactly one back control (0.1702ms)
+✔ the judging card lists the candidates of this run and offers pick/retire (0.3074ms)
+✔ the judging card says so when no candidate exists yet (0.0961ms)
+✔ a run without an adoptable winner is flagged in the judging card (0.1129ms)
+✔ the report states what it actually read from the projection (0.3363ms)
+✔ the session goal is read from the real projection shape (0.1326ms)
+✔ candidates from different arena runs are never ranked together (0.2275ms)
+✔ the agent lineage lists only the latest run, without duplicates (0.3848ms)
+✔ unscoped historical candidates cannot enter a scoped selection (1.274ms)
+✔ only historical candidates are retained as history, never ranked for selection (0.115ms)
+✔ a reference-only latest run must not fall back to an earlier judged run (0.1019ms)
+✔ lineage and counters distinguish scoped runs from historical entries (0.121ms)
+✔ report and overview show actual Gate status pass (1.9405ms)
+✔ report and overview show actual Gate status fail (0.345ms)
+✔ report and overview show actual Gate status blocked (0.3382ms)
+✔ report and overview show actual Gate status invalid (0.3096ms)
+✔ no report means unsubmitted, while missing evidence means failure (0.5363ms)
+✔ client rejects mismatching ID or full contract hash instead of showing pass (0.4776ms)
+✔ projection rejection is visible as invalid with its error (0.2502ms)
+✔ mixed Gate results show their own status, not the overall status (0.4416ms)
+✔ claim-only evidence displays failure without fake proof links (0.2731ms)
+✔ a tool result carrying a contract record becomes session state (2.4655ms)
+✔ an arena record becomes session state, including a degraded run (1.3304ms)
+✔ records accumulate on one session state and keep both parts (0.2796ms)
+✔ unrelated events and malformed records never change the stored content (0.6652ms)
+✔ one session record never leaks into another session (0.1876ms)
+✔ registering the panel record is optional and never fatal (0.1589ms)
+✔ the fold reports what it saw, so a silent panel can be explained (0.5653ms)
+✔ a record delivered as tool meta is stored even when the text is unusable (0.1208ms)
+✔ the text marker still works for records that arrive without meta (0.5267ms)
+✔ an arena record keeps its adoption fields inside the arena object (1.8016ms)
+✔ a sibling placement of judgedBy is rejected, which is what happened in the app (0.1789ms)
+✔ the projection lookup is idempotent and harmless when nothing is reachable (0.2386ms)
+✔ merely mentioning the marker is not a parse failure (0.1023ms)
+✔ the code stamp identifies the code that is actually loaded (1.1691ms)
+✔ Gate report persists through meta with truncated text and replay (6.3752ms)
+✔ Gate report persists through text fallback and replay (0.5389ms)
+✔ real registered Gate tool emits schema-valid record and presentationMeta (0.6698ms)
+✔ different contract ID is rejected instead of applied (0.9315ms)
+✔ same ID with different acceptance/hash cannot reuse an old report (0.3604ms)
+✔ contract replacement clears report; identical contract keeps it (0.3331ms)
+✔ missing evidence persists as failure, not unsubmitted or pass (0.2237ms)
+✔ unknown evidence status and corrupt contract persist as invalid (0.2698ms)
+✔ blocked evidence persists as blocked with its reason (0.2423ms)
+✔ legacy contract without full hash cannot receive a passing report (0.2422ms)
+✔ report before a contract does not invent one (0.196ms)
+✔ missing Gate, duplicated Gate and pass without citation are rejected (0.347ms)
+✔ contradictory summary is rejected, unrelated traffic retains the report (0.2434ms)
+✔ both registered tools feed one durable contract-bound report (0.6222ms)
+✔ a claimed pass with only a note is a durable failure, not accepted evidence (0.2246ms)
+✔ session tool reads back the stored Gate status pass (0.7714ms)
+✔ session tool reads back the stored Gate status fail (0.4573ms)
+✔ session tool reads back the stored Gate status blocked (0.2471ms)
+✔ session tool reads back the stored Gate status invalid (0.2393ms)
+✔ session readback distinguishes unsubmitted and mismatched stored reports (0.4731ms)
+✔ the sidebar and the Host tool advise identically for every session state (1.0081ms)
+✔ the plugin still registers its tools and no longer only reads its own state (0.1035ms)
+✔ plain JSON is parsed (1.0366ms)
+✔ a fenced block is unwrapped, with or without a language tag (0.1476ms)
+✔ prose before and after the object is ignored (0.1419ms)
+✔ two objects: the first complete one is used, not a merged slice (0.092ms)
+✔ a trailing comma is repaired rather than rejecting the whole reply (0.1038ms)
+✔ braces inside strings do not end the object early (0.1741ms)
+✔ an escaped quote inside a string does not confuse the scanner (0.0926ms)
+✔ a truncated reply is rejected instead of half-parsed (0.0626ms)
+✔ no object at all is null, not an exception (0.0685ms)
+✔ the real failing shape from the live run now parses (0.1312ms)
+✔ the previous strategy is what rejected these replies (0.2332ms)
+✔ identity is stable and session-isolated; child or missing id omitted (1.1633ms)
+✔ only own user content sets goal, never inherited or legacy injected text (0.1289ms)
+✔ durable todo/write updates the report, never claims independent verification (0.2734ms)
+✔ successful call without durable todo/write is not treated as progress (0.095ms)
+✔ interleaved calls do not override the last durable todo state (0.1634ms)
+✔ todo lifecycle resets at turn start and accepts an empty committed list (0.1568ms)
+✔ invalid todo data and detached views fail closed (0.1293ms)
+✔ replacement redacts the former goal until surface reconstruction (0.1074ms)
+✔ special call ids cannot alias object prototype (0.1038ms)
+✔ fold rejects invalid, duplicate, missing and out-of-order events (0.2687ms)
+✔ turn status preserves real failure reason and does not mark acceptance (0.0982ms)
+✔ a session with a goal and an in-progress step reports its own task (1.5405ms)
+✔ two sessions never share a task (0.2993ms)
+✔ a session without a goal is reported as such, not given an invented one (0.1417ms)
+✔ progress distinguishes "no steps this turn" from "not synced" (0.2336ms)
+✔ all steps reported done asks for evidence instead of declaring success (0.1691ms)
+✔ malformed todo entries are dropped rather than trusted (0.1706ms)
+✔ a blank step alone is no step at all, even if it claims to be in progress (0.1821ms)
+✔ missing session or projection service is blocked with a reason (0.1121ms)
+✔ the coaching rule answers every state the session can be in (0.1503ms)
+✔ the objective is read from the Host goal projection shape (0.2321ms)
+✔ a raw wire-shaped goal value is still accepted (0.191ms)
+✔ a session with no goal is reported as such, not as a read failure (0.0809ms)
+ℹ tests 133
+ℹ suites 0
+ℹ pass 133
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1422.9087
+{
+  "schema": "dsh-ai-agent-coach/verification/v2",
+  "ok": true,
+  "node": "v24.13.0",
+  "results": [
+    {
+      "name": "seven categories have stable templates",
+      "status": "pass"
+    },
+    {
+      "name": "all modes are metadata-valid",
+      "status": "pass"
+    },
+    {
+      "name": "valid evidence passes only with a reference",
+      "status": "pass"
+    },
+    {
+      "name": "missing evidence is invalid, not pass",
+      "status": "pass"
+    },
+    {
+      "name": "unknown status is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "duplicate contradictory evidence is invalid",
+      "status": "pass"
+    },
+    {
+      "name": "edited Gate set fails contract integrity",
+      "status": "pass"
+    },
+    {
+      "name": "evolution arena without a judge reports a reference only",
+      "status": "pass"
+    },
+    {
+      "name": "nothing sends or overwrites input automatically",
+      "status": "pass"
+    },
+    {
+      "name": "coaching advice is derived from the session record",
+      "status": "pass"
+    },
+    {
+      "name": "one session one task is readable from the Host side too",
+      "status": "pass"
+    },
+    {
+      "name": "autonomous coach classifies, and reports a shortage instead of inventing candidates",
+      "status": "pass"
+    }
+  ],
+  "hashes": {
+    "lib/index.js": "bfb59d26696d2aa871e67f4f376802464d92d4205b077205c7a685ebc7067c36",
+    "lib/session-projection.js": "9b800bad630e3bb764d8aae5928c35078df4a19200612736a3ca3a22c6dfb66e",
+    "client/client.js": "12f915dc30377f6c0bdb181ca4b2c1753df89647bf858b0c37b9fe62ad4e277d",
+    "package.json": "b000808a590a24b9acd05a5f931cfcd4b3d44e2d274d6e5a2a9ca22f736c7f2b",
+    "scripts/smoke.mjs": "d451f47b84394c0a0fd326aeacd37169a6abd4db29a544524f59058c967c3059",
+    "scripts/session-projection.test.mjs": "75b2d8afa89872bb3eccc87a39ff1989d2f1e085d6ef4dfec0e57982161c555f",
+    "scripts/client-render.test.mjs": "7b26b2c5e358341002520de9abbf008faa35710ea1babb983cc6c4143292153c",
+    "scripts/arena.test.mjs": "608affaefaa98f552cc7e27fcaca08ff5df1cc41e4712739fd00c45354e0e51c",
+    "scripts/session-task.test.mjs": "011e27060617b6cc715e4b28c9922204a2b433fa3d0f58bcb73d062bad54593e",
+    "scripts/guidance-parity.test.mjs": "f92eadd80d583a05a33234b66dd36339047c1e60fb5007bde53f581038e7d03a",
+    "scripts/coach-projection.test.mjs": "5041eda459f424edb04cf1f0896aed094d576706808e6b28a54330ee27cb8154",
+    "scripts/json-extract.test.mjs": "ff28ef8f973abd4137b8e1065f77a476c68577db4204311bcd6046dc5e685180",
+    "scripts/gate-review.test.mjs": "f333391526953a878962c156ea97f3595a96a5c134258b6291da4c6c4563881d",
+    "docs/verification-check.mjs": "fb222cd2983482437942388f68c9905435ace6b2c035746fbe374620d4ab4829"
+  }
+}

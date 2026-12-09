@@ -1,0 +1,107 @@
+{
+  "schema": "dsh-ai-agent-coach/task-contract/v1",
+  "id": "coach-feature-gate-验收链路运行时验收",
+  "title": "写功能：Gate 验收链路运行时验收",
+  "goal": "Gate 验收链路运行时验收",
+  "category": "feature",
+  "categoryLabel": "写功能",
+  "mode": "coach",
+  "modeLabel": "教练模式",
+  "stages": [
+    {
+      "id": "feature-stage-1",
+      "order": 1,
+      "title": "仓库探索",
+      "status": "ready"
+    },
+    {
+      "id": "feature-stage-2",
+      "order": 2,
+      "title": "影响范围与计划",
+      "status": "pending"
+    },
+    {
+      "id": "feature-stage-3",
+      "order": 3,
+      "title": "实现功能",
+      "status": "pending"
+    },
+    {
+      "id": "feature-stage-4",
+      "order": 4,
+      "title": "补充测试",
+      "status": "pending"
+    },
+    {
+      "id": "feature-stage-5",
+      "order": 5,
+      "title": "Diff 与回归评审",
+      "status": "pending"
+    }
+  ],
+  "gates": [
+    {
+      "id": "context-understood",
+      "title": "找到现有约定、相似实现和真实入口",
+      "evidence": "探索记录与引用路径",
+      "status": "pending"
+    },
+    {
+      "id": "scope-controlled",
+      "title": "修改范围符合允许路径，没有无关改动",
+      "evidence": "文件清单与 Diff 摘要",
+      "status": "pending"
+    },
+    {
+      "id": "behavior-correct",
+      "title": "主流程、错误处理和兼容行为符合契约",
+      "evidence": "实现说明与行为证据",
+      "status": "pending"
+    },
+    {
+      "id": "regression-covered",
+      "title": "新增和回归测试覆盖关键正反例",
+      "evidence": "测试命令与输出",
+      "status": "pending"
+    }
+  ],
+  "acceptance": [
+    "Gate 工具输出结构化报告并保留完整契约标识与逐项证据",
+    "报告仅应用于相同契约 ID 和完整性哈希，旧报告不能套用",
+    "报告页和大盘展示真实 Gate 状态及证据，空证据不能通过",
+    "持久化、回放、契约错配和缺证据回归全部通过",
+    "negative mismatch fixture only"
+  ],
+  "allowedPaths": [
+    "lib/index.js",
+    "client/client.js",
+    "scripts/",
+    "docs/",
+    "package.json"
+  ],
+  "artifacts": [
+    "implementation-plan.md",
+    "source-diff.md",
+    "test-plan.md",
+    "review-report.md"
+  ],
+  "safetyRules": [
+    "先定义可观察的目标、范围和验收标准，再开始执行。",
+    "执行 AI 不能凭一句“已完成”宣布任务通过，必须提交可复核证据。",
+    "禁止为了变绿而删除测试、隐藏失败、扩大修改范围或跳过关键场景。",
+    "涉及生产环境、敏感数据或不可逆操作时，优先使用只读检查、dry-run、预发布和回滚演练。"
+  ],
+  "evidenceChecklist": [
+    "目标理解与未决问题",
+    "范围内文件或工具清单",
+    "每个验收标准的结果与证据",
+    "验证命令、输入、输出和环境",
+    "未解决风险、停止条件与回滚说明"
+  ],
+  "reviewer": "independent-reviewer",
+  "createdBy": "dsh-ai-agent-coach",
+  "integrity": {
+    "algorithm": "sha256",
+    "hash": "801335df289d21346daf0a542b00fa6138386be4dcb0759eb0f0c7734647d177"
+  }
+}

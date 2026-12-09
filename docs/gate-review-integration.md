@@ -20,7 +20,7 @@
 
 ## 本地验证
 
-`npm run check`：最新一次 exit 0；133 项行为测试全部通过，12 项契约检查全部通过。最初实现的 124 项结果保留于 gate-review-check-output.txt；第 1 轮新增边界验证结果保留于 gate-review-round1-output.txt。
+`npm run check`：最终一次 exit 0；137 项行为测试全部通过，12 项契约检查全部通过，最终输出为 gate-live-subscription-output.txt。此前宿主实现的133项结果仍保留。最初实现的 124 项结果保留于 gate-review-check-output.txt；第 1 轮新增边界验证结果保留于 gate-review-round1-output.txt。
 `node scripts/gate-projection-diagnosis.mjs`：exit 0。
 
 对照输出：旧摘要通道 storesReview=false；结构化通道 storesReview=true；lastRecord=gate-review；事件序号从 1 更新到 2。
@@ -41,8 +41,12 @@
 - 未提交、匹配错误、通过、失败、阻塞、无效均有回归覆盖。读回不执行新的验收，也不改动会话记录。
 - 本轮 133 项行为测试、12 项契约检查全部通过；结果保留于 gate-review-round2-output.txt。
 
-## 当前运行时尚未加载本次改动
+## 历史运行时阻塞与最终解除
 
-核验时运行中的 `coach_session_task` 代码戳为 6ccda982；第 2 轮磁盘的新代码戳为 bfb59d26（原第 1 轮 d22f7336 是当时的历史版本）。
+前三轮宿主仍为6ccda982，磁盘为bfb59d26，目标如实记录为等待重启，没有用离线测试冒充真实入库。
 
-因此本次实现已通过本地检查，但不能声称真实 DSH 中的 Gate 报告已入库。需宿主加载新代码后，重新生成带完整哈希的契约并提交真实 Gate 证据，再核对真实界面。目标保持 active，不标记整体完成。
+用户重启后，实际 coach_session_task 返回bfb59d26，与磁盘一致。真实契约及空证据Gate测试返回失败0/4，并从投影读回同ID、同哈希和4项结果；用户确认失败界面。随后同ID不同哈希的合法负向契约报告被拒，投影读回无效。
+
+对当前契约提交本次真实测试输出、范围差异和GUI证据后，实际Gate工具返回通过4/4，投影持续读回事件#7441。客户端又修复了报告只读列表旧快照的缺口，接入sessions的实时projection face。用户刷新后确认已订阅实时投影、通过4/4、四项证据及引用可见。
+
+本次Gate报告数据链路目标已有真实工具、投影读回、用户GUI确认及137项回归依据。详细过程见 gate-runtime-evidence.md 与 gate-live-subscription.md；完成范围不扩张到AI教练所有原始功能。
