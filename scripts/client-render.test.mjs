@@ -9,7 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildTaskContract, coachRecordOf, reviewTaskContract } from '../lib/index.js'
+import { buildTaskContract, coachRecordOf, reviewTaskContract, runEvolutionArena, createArenaRun } from '../lib/index.js'
 
 const source = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8')
 const SESSION = 'session-aaaa-1111'
@@ -246,8 +246,8 @@ test('the decision chain shows judge and human choices with their reasons', () =
   assert.match(page, /思路：strong-model/, 'its thinking is shown')
   assert.match(page, /人工抉择：甲/, 'a human decision is shown distinctly')
   assert.match(page, /我选甲，因为它考虑了回滚/, 'the human reason is kept')
-  assert.match(page, /衍生智能体：g2-mutant-1/, 'spawning a new agent is logged')
-  assert.match(page, /智能体记录（历史运行未归属）/, 'legacy lineage stays visible and is explicitly unscoped')
+  assert.match(page, /历史变异声明（非运行回执）：g2-mutant-1/, 'legacy text mutation is not misrepresented as a real agent execution')
+  assert.match(page, /候选文本记录（历史运行未归属）/, 'legacy text lineage stays visible and is explicitly unscoped')
   assert.match(page, /父代 甲/, 'a child names its parent')
   assert.match(page, /被采纳/, 'the accepted agent is marked')
   assert.match(page, /token 未提供/, 'an unavailable token count is stated, not guessed')
@@ -647,4 +647,64 @@ function liveFace(initial) {
   assert.match(page, /实时同步失败：Fixture connection failure/)
   assert.doesNotMatch(page, /实时投影已订阅/)
   runtime.dispose()
+})
+
+async function traceUiRun(runId, output = 'Original candidate with <script>not executable</script>') {
+  const contract = buildTaskContract({ goal: 'Trace UI fixture', category: 'feature' })
+  const input = { goal: contract.goal, contract, runId, candidates: [{ id: 'a', agent: 'A', output, evidence: ['fixture://source-a'] }, { id: 'b', agent: 'B', output: 'B alternative', evidence: [] }], judgeRoute: { provider: 'fixture', model: 'fixture' } }
+  const llm = { async *stream(request) {
+    const payload = JSON.parse(request.messages.at(-1).content[0].text)
+    if (payload.winner) { yield { type: 'text-delta', text: JSON.stringify({ offspring: [] }) }; return }
+    const [x, y] = payload.candidates
+    yield { type: 'text-delta', text: JSON.stringify({ winner: x.id, reason: `Exact raw reason for ${x.output}`, citations: [x.output, y.output], dimensions: Object.fromEntries(['safety', 'correctness', 'evidence', 'completeness', 'clarity'].map(key => [key, x.id])) }) }
+  } }
+  return createArenaRun(await runEvolutionArena(input, llm), input)
+}
+
+ test('run details show exact original text, full hashes, pair quotes and reasons', async () => {
+  load()
+  const run = await traceUiRun('details')
+  const view = expand(hooks().ArenaRunCard({ run }))
+  const page = ownText(view)
+  assert.match(page, /完整场次与裁判依据/)
+  assert.ok(page.includes(run.initialCandidates[0].versionHash))
+  assert.match(page, /Exact raw reason/)
+  assert.match(page, /来源 a/)
+  assert.match(page, /原始回复 1/)
+  assert.match(page, /没有启动学员/)
+  assert.match(page, /证据声明（不等于已核验）/)
+  assert.equal(nodes(view).filter(node => node.type === 'script').length, 0)
+  assert.doesNotMatch(source, /dangerouslySetInnerHTML/)
+})
+
+ test('historical selection changes the whole displayed run without mixing candidate versions', async () => {
+  const runtime = hookRuntime()
+  load({ react: runtime.react })
+  const old = await traceUiRun('old-run', 'Old original only')
+  const current = await traceUiRun('new-run', 'New original only')
+  const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { runs: [old, current] } } }
+  const render = () => runtime.render(() => hooks().Report({ row, onBack: () => {}, onOpen: () => {} }))
+  const initial = render()
+  const currentCard = initial.props.children.find(child => child?.type === hooks().ArenaRunCard)
+  assert.equal(currentCard.props.run.runId, 'new-run')
+  const history = initial.props.children.find(child => child?.type === hooks().RunHistoryCard)
+  const historyTree = hooks().RunHistoryCard(history.props)
+  const oldButton = nodes(historyTree).find(node => node.type === 'button' && node.props.key === 'old-run')
+  oldButton.props.onClick()
+  const selected = render()
+  const selectedCard = selected.props.children.find(child => child?.type === hooks().ArenaRunCard)
+  assert.equal(selectedCard.props.run.runId, 'old-run')
+  const page = ownText(expand(selected))
+  assert.match(page, /Old original only/)
+  assert.doesNotMatch(page, /New original only/)
+  assert.match(page, /场次：old-run/)
+  assert.equal(hooks().selectArenaRun([old, current], 'removed-id').runId, 'new-run')
+  runtime.dispose()
+})
+
+ test('legacy snapshots are not invented as complete historical runs', () => {
+  load()
+  assert.equal(hooks().selectArenaRun(undefined, null), null)
+  assert.equal(hooks().RunHistoryCard({ runs: [], selected: null, onSelect: () => {} }), null)
+  assert.equal(hooks().ArenaRunCard({ run: null }), null)
 })

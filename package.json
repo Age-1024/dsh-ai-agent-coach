@@ -81,7 +81,7 @@
   },
   "scripts": {
     "smoke": "node scripts/smoke.mjs",
-    "check": "npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs scripts/gate-review.test.mjs scripts/arena-policy.test.mjs && node docs/verification-check.mjs"
+    "check": "npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs scripts/gate-review.test.mjs scripts/arena-policy.test.mjs scripts/arena-records.test.mjs && node docs/verification-check.mjs"
   },
   "publishConfig": {
     "access": "public",

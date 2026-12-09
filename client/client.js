@@ -240,9 +240,9 @@ window.__ModuleLoader__.load({
       return list.filter((item) => item?.run === run)
     }
 
-    function JudgingCard({ arena, decisions, sessions }) {
-      const candidates = Array.isArray(decisions) && decisions.length
-        ? [...new Map(sameRun(decisions, latestRun(decisions)).filter((item) => item.kind === 'judge' && item.agent).map((item) => [item.agent, item])).values()]
+    function JudgingCard({ arena, decisions, sessions, rankedCandidates }) {
+      const candidates = Array.isArray(rankedCandidates) ? rankedCandidates : Array.isArray(decisions) && decisions.length
+        ? [...new Map(sameRun(decisions, arena?.runId || latestRun(decisions)).filter((item) => item.kind === 'judge' && item.agent).map((item) => [item.agent, item])).values()]
           .map((item) => ({ agent: item.agent, score: item.score, reason: item.reason, thinking: item.thinking }))
           .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
         : []
@@ -299,33 +299,93 @@ window.__ModuleLoader__.load({
 
     function DecisionsCard({ decisions, agents, metrics }) {
       const list = Array.isArray(decisions) ? decisions.slice().reverse() : []
-      const kindLabel = { judge: '裁判判定', reference: '参考分（未评判）', human: '人工抉择', spawn: '衍生智能体', retire: '淘汰' }
+      const kindLabel = { judge: '裁判判定', reference: '参考分（未评判）', human: '人工抉择', spawn: '历史变异声明（非运行回执）', mutation: '文本变异（未执行）', 'comparison-invalid': '比较无效', retire: '淘汰记录' }
       return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
         h('div', { className: 'aac-card-head' },
           h('h2', null, '抉择链路'),
-          h('span', null, metrics ? `${metrics.rounds || 0} 代 · 裁判调用 ${metrics.judgeCalls || 0} · token ${metrics.tokens === null || metrics.tokens === undefined ? '未提供' : metrics.tokens}${(() => { const runs = new Set(list.map((item) => item.run).filter((run) => Number.isFinite(run))); const legacy = list.some((item) => !Number.isFinite(item.run)); return `${runs.size > 1 ? ` · 跨 ${runs.size} 次已标识竞技` : ''}${legacy ? ' · 含历史未归属记录' : ''}` })()}` : `${list.length} 条`)),
+          h('span', null, metrics ? `${metrics.rounds || 0} 代 · 裁判调用 ${metrics.judgeCalls || 0} · token ${metrics.tokens === null || metrics.tokens === undefined ? '未提供' : metrics.tokens}${(() => { const hasRun = (run) => Number.isFinite(run) || typeof run === 'string' && Boolean(run.trim()); const runs = new Set(list.map((item) => item.run).filter(hasRun)); const legacy = list.some((item) => !hasRun(item.run)); return `${runs.size > 1 ? ` · 跨 ${runs.size} 次已标识竞技` : ''}${legacy ? ' · 含历史未归属记录' : ''}` })()}` : `${list.length} 条`)),
         list.length
           ? h('div', { className: 'aac-list' }, list.map((item, index) => h('div', { className: 'aac-step', key: `d-${index}` },
             h('span', { className: 'aac-idx' }, item.kind === 'human' ? '人' : item.kind === 'spawn' ? '＋' : item.kind === 'retire' ? '−' : item.kind === 'reference' ? '参' : '评'),
             h('div', null,
               h('span', { className: 'aac-step-name' }, `${kindLabel[item.kind] || item.kind}${item.agent ? `：${item.agent}` : ''}${item.score === null || item.score === undefined ? '' : ` · ${item.score}`}`),
               h('span', { className: 'aac-step-sub' }, item.reason || ''),
+              item.pair ? h('span', { className: 'aac-step-sub' }, `比较：${item.pair.join(' / ')}`) : null,
+              item.candidateHash ? h('span', { className: 'aac-step-sub' }, `候选版本：${item.candidateHash}`) : null,
+              typeof item.run === 'string' ? h('span', { className: 'aac-step-sub' }, `场次：${item.run}`) : null,
               item.thinking ? h('span', { className: 'aac-step-sub' }, `思路：${item.thinking}`) : null),
             h('span', { className: 'aac-tag' }, item.at ? `第 ${item.at} 代` : '记录'))))
           : h('div', { className: 'aac-empty' }, '还没有抉择记录。跑一次竞技，或让我把你的选择记下来（coach_record_decision）。'),
         Array.isArray(agents) && agents.length
-          ? h('div', { className: 'aac-list' }, h('div', { className: 'aac-step-sub', style: { padding: '4px 8px' } }, latestRun(agents) === null ? '智能体记录（历史运行未归属）' : '智能体演变（最近一次竞技）'),
+          ? h('div', { className: 'aac-list' }, h('div', { className: 'aac-step-sub', style: { padding: '4px 8px' } }, latestRun(agents) === null ? '候选文本记录（历史运行未归属）' : '候选文本记录（最近一次竞技）'),
             [...new Map((latestRun(agents) === null ? agents : sameRun(agents, latestRun(agents))).map((agent) => [`${agent.run ?? ''}-${agent.id}`, agent])).values()]
               .map((agent, index) => h('div', { className: 'aac-step', key: `${agent.run ?? ''}-${agent.id}-${index}` },
                 h('span', { className: 'aac-idx' }, agent.status === 'done' ? '✓' : '·'),
                 h('div', null, h('span', { className: 'aac-step-name' }, agent.id), h('span', { className: 'aac-step-sub' }, `${agent.role}${agent.parentId ? ` · 父代 ${agent.parentId}` : ''}${agent.note ? ` · ${agent.note}` : ''}`)),
-                h('span', { className: 'aac-tag' + (agent.status === 'done' ? ' on' : '') }, agent.status === 'done' ? '被采纳' : '演变中'))))
+                h('span', { className: 'aac-tag' + (agent.status === 'done' ? ' on' : '') }, agent.status === 'done' ? '被采纳' : '候选记录'))))
           : null)
+    }
+
+    function selectArenaRun(runs, id) {
+      const list = Array.isArray(runs) ? runs.filter(run => run && typeof run.runId === 'string') : []
+      return list.find(run => run.runId === id) || list.at(-1) || null
+    }
+    function RunHistoryCard({ runs, selected, onSelect }) {
+      if (!Array.isArray(runs) || !runs.length) return null
+      return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+        h('div', { className: 'aac-card-head' }, h('h2', null, '竞技场次历史'), h('span', null, `${runs.length} 场`)),
+        h('div', { className: 'aac-list' },
+          h('p', { className: 'aac-note' }, '切换只查看所选场次，不把不同比赛分数合并，也不改变当前任务的 Gate 验收。'),
+          runs.slice().reverse().map(run => h('button', { type: 'button', className: 'aac-row', key: run.runId, 'aria-pressed': selected === run.runId, onClick: () => onSelect(run.runId) },
+            h('span', { className: 'aac-row-title' }, `${run.runId} · ${run.goal}`),
+            h('span', { className: 'aac-row-sum' }, `${run.status} · ${run.history.length} 代 · ${run.initialCandidates.length} 个初始候选 · 裁判调用 ${run.metrics.judgeCalls}`)))))
+    }
+    function CandidateText({ candidate }) {
+      return h('details', { style: { padding: '6px 8px' } },
+        h('summary', null, `${candidate.agent} (${candidate.id}) · 版本 ${candidate.versionHash.slice(0, 12)}${candidate.judged === false ? ' · 未评分' : ''}`),
+        h('p', { className: 'aac-note', style: { overflowWrap: 'anywhere' } }, `完整版本：${candidate.versionHash} · 父代 ${candidate.parentId || '无/未明确'}`),
+        h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '12px' } }, candidate.output),
+        h('p', { className: 'aac-note' }, `证据声明（不等于已核验）：${candidate.evidence.join('；') || '无'}`))
+    }
+    function ArenaRunCard({ run }) {
+      if (!run) return null
+      return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+        h('div', { className: 'aac-card-head' }, h('h2', null, '完整场次与裁判依据'), h('span', null, run.runId)),
+        h('div', { className: 'aac-list' },
+          h('p', { className: 'aac-note', style: { overflowWrap: 'anywhere' } }, `场次哈希 ${run.integrity.hash} · 契约 ${run.contractId || '未提交'} · ${run.contractHash || '无契约哈希'}`),
+          h('p', { className: 'aac-note' }, '下列为候选文本与裁判记录，文本变异没有启动学员。实际工程执行需要另行授权和真实运行回执。'),
+          h('p', { className: 'aac-note' }, `可采用候选：${run.adoptedWinner?.id || '无'}；方向候选：${run.directionWinner?.id || '无'}；token ${run.metrics.tokens ?? '未提供'}`),
+          h('h3', { style: { fontSize: '12px' } }, '初始候选原文与版本'),
+          run.initialCandidates.map((candidate, index) => h(CandidateText, { candidate, key: `${candidate.id}-${index}` })),
+          run.history.map(round => h('details', { open: true, key: round.generation, style: { padding: '8px', borderTop: '1px solid var(--aac-line)' } },
+            h('summary', null, `第 ${round.generation} 代 · ${round.judge} · ${round.comparisons.length} 对比较 · ${round.comparisonComplete ? '比较完整' : '比较未完整通过'}`),
+            h('h3', { style: { fontSize: '12px' } }, '本代候选与加权排名'),
+            round.rankings.map(rank => h('p', { className: 'aac-note', key: rank.id }, `${rank.agent} (${rank.id}) · ${rank.score} · ${rank.scoreMethod} · ${Object.entries(rank.dimensions || {}).map(([key, value]) => `${key}=${value}`).join(' ')}${rank.vetoReason ? ` · 否决 ${rank.vetoReason}` : ''}`)),
+            round.candidates.map(candidate => h(CandidateText, { candidate, key: candidate.id })),
+            h('h3', { style: { fontSize: '12px' } }, '逐对实际理由与引用'),
+            round.comparisons.map((comparison, index) => h('details', { key: index, style: { padding: '6px 8px' } },
+              h('summary', null, `${comparison.pair.join(' / ')} · ${comparison.supported ? `裁判选择 ${comparison.winner}` : '比较无效'}`),
+              h('p', { className: 'aac-note', style: { overflowWrap: 'anywhere' } }, `比较版本：${comparison.versions.join(' / ')}`),
+              h('p', null, comparison.reason),
+              h('p', { className: 'aac-note' }, `维度判断：${JSON.stringify(comparison.dimensions)}`),
+              comparison.citations.map((citation, at) => h('blockquote', { key: at, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, `来源 ${citation.owners.join(', ')}：${citation.quote}`)),
+              comparison.attempts.map((attempt, at) => h('details', { key: at }, h('summary', null, `原始回复 ${at + 1} · ${attempt.finishReason || '结束原因未提供'}`), h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, attempt.text))))),
+            h('h3', { style: { fontSize: '12px' } }, '本代淘汰与文本变异'),
+            round.eliminated.map((item, index) => h('p', { className: 'aac-note', key: `retire-${index}` }, `${item.id}：${item.reason}`)),
+            round.mutations.map(item => h('div', { key: item.id }, h('p', { className: 'aac-note' }, `文本变异（未执行）：${item.mutation || '策略未提供'}`), h(CandidateText, { candidate: item }))),
+            round.mutationSkippedReason ? h('p', { className: 'aac-note' }, `未变异原因：${round.mutationSkippedReason}`) : null)),
+          h('h3', { style: { fontSize: '12px' } }, '最终候选文本'),
+          run.finalPopulation.map(candidate => h(CandidateText, { candidate, key: candidate.id })),
+          h('details', null, h('summary', null, '完整场次 JSON（包括报告绑定、配置与度量）'), h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '11px' } }, JSON.stringify(run, null, 2)))))
     }
 
     function Report({ row, onBack, onOpen }) {
       const facts = sessionFacts(row)
       const label = facts.goal || row.displayTitle || '未命名会话'
+      const [selectedRunId, setSelectedRunId] = useState(null)
+      const run = selectArenaRun(facts.coach?.runs, selectedRunId)
+      const frame = run?.history.at(-1)
+      const rankedCandidates = run ? frame?.judge === 'strong-model' ? frame.rankings.map(rank => ({ agent: rank.agent, score: rank.score, reason: rank.vetoReason ? `引用否决：${rank.vetoReason}` : frame.comparisons.filter(comparison => comparison.pair.includes(rank.id)).map(comparison => comparison.reason).join('；') })) : [] : null
       return h('div', null,
         // The header already carries the back control; a second one duplicated it.
         h('h2', { className: 'aac-title', style: { marginTop: 0 } }, label),
@@ -353,9 +413,11 @@ window.__ModuleLoader__.load({
               h('span', { className: 'aac-tag' + (item.status === 'in_progress' ? ' on' : '') }, item.status === 'in_progress' ? '进行中' : item.status === 'completed' ? '待验收' : '待开始'))))
             : h('div', { className: 'aac-empty' }, facts.progress.state === 'unloaded' ? '这个会话的进度数据尚未同步。' : '本轮 AI 还没有记录步骤。')),
         h(ContractCard, { contract: facts.coach?.contract || null, review: facts.review }),
-        h(ArenaCard, { arena: facts.coach?.arena || null }),
-        h(DecisionsCard, { decisions: facts.coach?.decisions, agents: facts.coach?.agents, metrics: facts.coach?.metrics }),
-        h(JudgingCard, { arena: facts.coach?.arena || null, decisions: facts.coach?.decisions }),
+        h(RunHistoryCard, { runs: facts.coach?.runs, selected: run?.runId, onSelect: setSelectedRunId }),
+        h(ArenaCard, { arena: run?.arena || facts.coach?.arena || null }),
+        h(ArenaRunCard, { run }),
+        h(DecisionsCard, { decisions: run?.decisions || facts.coach?.decisions, agents: run ? [] : facts.coach?.agents, metrics: run?.metrics || facts.coach?.metrics }),
+        h(JudgingCard, { arena: run?.arena || facts.coach?.arena || null, decisions: run?.decisions || facts.coach?.decisions, rankedCandidates }),
         h('div', { className: 'aac-rule' }, '进度与阶段都是 AI 自报，不等于验收通过；契约里的每个 Gate 都需要真实证据。'),
         h('div', { className: 'aac-foot' }, `Session ${row.id}`))
     }
@@ -468,7 +530,7 @@ window.__ModuleLoader__.load({
     module.exports = { name, inject, apply }
     // Exposed for the render tests so the guidance rule and the two views are
     // checked directly, without needing a live React state machine.
-    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, LiveReport, observeProjectionSources, liveProjectionRow, JudgingCard, DecisionsCard }
+    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, LiveReport, observeProjectionSources, liveProjectionRow, RunHistoryCard, ArenaRunCard, selectArenaRun, JudgingCard, DecisionsCard }
     return module.exports
   }
 })
