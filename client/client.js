@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     const module = { exports: {} }
     const React = require('react')
-    const { createElement: h, useState } = React
+    const { createElement: h, useState, useEffect, useSyncExternalStore } = React
 
     const NAME = 'dsh-ai-agent-coach'
     const PANEL_ID = 'ai-agent-coach'
@@ -360,6 +360,59 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aac-foot' }, `Session ${row.id}`))
     }
 
+    const noopSubscribe = () => () => {}
+    const emptySnapshot = () => undefined
+    function observeProjectionSources(sessions, id, ready, failed) {
+      let reference = null
+      let active = true
+      try {
+        reference = sessions.retain(id, { source: 'controllerOperation' })
+        const initialRead = typeof sessions.refreshProjections === 'function' ? sessions.refreshProjections(id) : Promise.resolve()
+        Promise.all([reference.ready, initialRead]).then(([binding]) => {
+          if (!active) return
+          try {
+            const projections = (binding || reference.binding)?.session?.projections
+            if (!projections || typeof projections.faceOf !== 'function') throw new Error('会话没有实时投影通道')
+            ready({ id, faces: Object.fromEntries(['coachTask', 'goal', 'todos'].map((key) => [key, projections.faceOf(key)])) })
+          } catch (error) { failed(error) }
+        }, (error) => { if (active) failed(error) })
+      } catch (error) { failed(error) }
+      return () => { active = false; reference?.release() }
+    }
+    function liveProjectionRow(row, faces, values) {
+      const projectionValues = { ...(row.projectionValues || {}) }
+      for (const key of ['coachTask', 'goal', 'todos']) {
+        if (faces?.[key] && values[key] !== undefined) projectionValues[key] = values[key]
+      }
+      return { ...row, projectionValues }
+    }
+    function useProjectionSnapshot(face) {
+      return useSyncExternalStore(face ? (listener) => face.subscribe(listener) : noopSubscribe, face ? () => face.getSnapshot() : emptySnapshot, emptySnapshot)
+    }
+    function LiveReport({ row, onBack, onOpen }) {
+      // The list is only a metadata/initial snapshot. A retained Session face is
+      // the authoritative changing projection source for an open report.
+      if (typeof useEffect !== 'function' || typeof useSyncExternalStore !== 'function') return h(Report, { row, onBack, onOpen })
+      const [live, setLive] = useState({ id: null, faces: null, error: null })
+      useEffect(() => {
+        if (!sessionsBridge || typeof sessionsBridge.retain !== 'function') {
+          setLive({ id: row.id, faces: null, error: '实时投影服务未连接；当前仅为列表快照' })
+          return undefined
+        }
+        setLive({ id: row.id, faces: null, error: null })
+        return observeProjectionSources(sessionsBridge, row.id,
+          (value) => setLive({ ...value, error: null }),
+          (error) => setLive({ id: row.id, faces: null, error: error?.message || String(error) }))
+      }, [row.id])
+      const faces = live.id === row.id ? live.faces : null
+      const values = { coachTask: useProjectionSnapshot(faces?.coachTask), goal: useProjectionSnapshot(faces?.goal), todos: useProjectionSnapshot(faces?.todos) }
+      const current = liveProjectionRow(row, faces, values)
+      const seq = values.coachTask?.updatedSeq
+      return h('div', null,
+        h('p', { className: 'aac-note' }, live.id === row.id && live.error ? `实时同步失败：${live.error}` : faces ? values.coachTask === undefined ? '实时投影已订阅，等待数据；暂显示列表快照' : `实时投影已订阅${Number.isFinite(seq) ? ` · 记录事件 #${seq}` : ''}` : '实时投影连接中；暂显示列表快照'),
+        h(Report, { row: current, onBack, onOpen }))
+    }
+
     function App({ useSessions, useWorkspaces }) {
       const snapshot = typeof useSessions === 'function' ? useSessions((state) => state) : null
       const workspaces = typeof useWorkspaces === 'function' ? useWorkspaces((state) => state) : null
@@ -379,7 +432,7 @@ window.__ModuleLoader__.load({
             h('h1', { className: 'aac-title' }, selected ? '会话整体报告' : 'AI 教练 · 会话总览')),
           // No back control on the overview: a permanently disabled button is noise.
           selected ? h('div', { className: 'aac-acts' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => setSelectedId(null) }, '← 返回大盘')) : null),
-        selected ? h(Report, { row: selected, onBack: () => setSelectedId(null), onOpen: (id) => { if (typeof openSessionBridge === 'function') openSessionBridge(id) } }) : h(Overview, { rows, ready, onOpen: setSelectedId })))
+        selected ? h(LiveReport, { row: selected, onBack: () => setSelectedId(null), onOpen: (id) => { if (typeof openSessionBridge === 'function') openSessionBridge(id) } }) : h(Overview, { rows, ready, onOpen: setSelectedId })))
     }
 
     // Entry points: the left sidebar panel (main column) and the Session header
@@ -391,10 +444,11 @@ window.__ModuleLoader__.load({
 
     let selectPanel = null
     let openSessionBridge = null
+    let sessionsBridge = null
     let cssInjected = false
     function injectCss() { if (cssInjected || typeof document === 'undefined') return; const style = document.createElement('style'); style.setAttribute('data-dsh-ai-agent-coach', ''); style.textContent = CSS; document.head.appendChild(style); cssInjected = true }
     const name = NAME
-    const inject = ['slots', 'layout', 'uiWorkspace']
+    const inject = ['slots', 'layout', 'uiWorkspace', 'sessions']
     function apply(ctx) {
       // The client service catalog documents these as `ctx.layout` / `ctx.uiWorkspace`,
       // which means they are injected services: declaring them in `inject` is what
@@ -404,6 +458,7 @@ window.__ModuleLoader__.load({
       selectPanel = typeof layout?.selectPanel === 'function' ? layout.selectPanel.bind(layout) : null
       const workspace = ctx?.uiWorkspace || ctx?.get?.('uiWorkspace') || null
       openSessionBridge = typeof workspace?.openSession === 'function' ? workspace.openSession.bind(workspace) : null
+      sessionsBridge = ctx?.sessions || ctx?.get?.('sessions') || null
       injectCss()
       if (!ctx?.slots?.inject || !ctx?.slots?.register) return
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, (props = {}) => h(App, { useSessions: props.useSessions, useWorkspaces: props.useWorkspaces })))
@@ -413,7 +468,7 @@ window.__ModuleLoader__.load({
     module.exports = { name, inject, apply }
     // Exposed for the render tests so the guidance rule and the two views are
     // checked directly, without needing a live React state machine.
-    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, JudgingCard, DecisionsCard }
+    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, LiveReport, observeProjectionSources, liveProjectionRow, JudgingCard, DecisionsCard }
     return module.exports
   }
 })

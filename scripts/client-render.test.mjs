@@ -69,7 +69,7 @@ const textIn = (node, cls) => { const found = nodes(node).find((item) => item.pr
 const MAIN = 'main:ai-agent-coach'
 const HEADER = 'conversation.session.header.utilities:ai-agent-coach-open'
 
-function load({ withHooks = true, withLayout = true } = {}) {
+function load({ withHooks = true, withLayout = true, react = React, sessions } = {}) {
   const slots = new Map()
   const selectedPanels = []
   const layout = { selectPanel(id) { selectedPanels.push(id) } }
@@ -79,6 +79,7 @@ function load({ withHooks = true, withLayout = true } = {}) {
     // Injected services live on ctx, exactly as the client catalog documents.
     layout: withLayout ? layout : undefined,
     uiWorkspace,
+    sessions,
     get(name) { return name === 'layout' && withLayout ? layout : undefined },
     slots: {
       inject(name, fn) { fn() },
@@ -87,7 +88,7 @@ function load({ withHooks = true, withLayout = true } = {}) {
   }
   const useSessions = withHooks ? (selector) => selector({ ids: Object.keys(rows), byId: rows, phase: 'ready' }) : undefined
   const useWorkspaces = withHooks ? (selector) => selector({ phase: 'ready', archivedSessionIds: ['session-archived-3333'] }) : undefined
-  const require = (id) => { if (id === 'react') return React; throw new Error(`unexpected require: ${id}`) }
+  const require = (id) => { if (id === 'react') return react; throw new Error(`unexpected require: ${id}`) }
   let plugin
   new Function('window', 'require', source)({ __ModuleLoader__: { load(mod) { plugin = mod.factory(require) } } }, require)
   assert.equal(plugin.name, 'dsh-ai-agent-coach')
@@ -297,7 +298,7 @@ test('the header button uses the injected layout service', () => {
 })
 
 test('the client declares the services it actually uses', () => {
-  assert.match(source, /const inject = \['slots', 'layout', 'uiWorkspace'\]/, 'injected services must be declared')
+  assert.match(source, /const inject = \['slots', 'layout', 'uiWorkspace', 'sessions'\]/, 'injected services must be declared')
   assert.match(source, /ctx\?\.layout/)
   assert.match(source, /ctx\?\.uiWorkspace/)
 })
@@ -530,4 +531,120 @@ test('claim-only evidence displays failure without fake proof links', () => {
   assert.match(page, /Gate 验收：失败/)
   assert.match(page, /证据：Only a claim/)
   assert.doesNotMatch(page, /证据引用：/)
+})
+
+// A small controlled hook lifecycle: validates subscriptions and cleanup, not a
+// screenshot or a claim that the real browser has already refreshed its bundle.
+function hookRuntime() {
+  const slots = []
+  let cursor = 0
+  let pending = []
+  let dirty = false
+  const react = {
+    createElement: React.createElement,
+    useState(initial) {
+      const index = cursor++
+      if (!slots[index]) slots[index] = { value: typeof initial === 'function' ? initial() : initial }
+      return [slots[index].value, (value) => { slots[index].value = typeof value === 'function' ? value(slots[index].value) : value; dirty = true }]
+    },
+    useEffect(effect, deps) {
+      const index = cursor++
+      const prev = slots[index]
+      if (!prev || deps.some((value, i) => value !== prev.deps[i])) pending.push(() => { prev?.cleanup?.(); slots[index] = { deps, cleanup: effect() } })
+    },
+    useSyncExternalStore(subscribe, getSnapshot) {
+      const index = cursor++
+      slots[index]?.unsubscribe?.()
+      slots[index] = { unsubscribe: subscribe(() => { dirty = true }) }
+      return getSnapshot()
+    },
+  }
+  return { react, render(fn) { cursor = 0; pending = []; dirty = false; const output = fn(); for (const effect of pending) effect(); return output }, dirty: () => dirty,
+    dispose() { for (const slot of slots) { slot?.cleanup?.(); slot?.unsubscribe?.() } } }
+}
+function liveFace(initial) {
+  let value = initial
+  const listeners = new Set()
+  return { getSnapshot: () => value, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+    set(next) { value = next; for (const fn of listeners) fn() }, listenerCount: () => listeners.size }
+}
+
+ test('an open report updates fail to pass from live faces without reopening', async () => {
+  const runtime = hookRuntime()
+  const row = gateReviewRow('fail')
+  const faces = { coachTask: liveFace({ ...row.projectionValues.coachTask, updatedSeq: 7395 }), goal: liveFace({ goal: { objective: 'Live Gate goal' } }), todos: liveFace([{ content: 'Live step', status: 'in_progress' }]) }
+  let retained = 0
+  let released = 0
+  let initialReads = 0
+  const sessions = { refreshProjections(id) { assert.equal(id, SESSION); initialReads++; return Promise.resolve() }, retain(id, options) {
+    assert.equal(id, SESSION)
+    assert.equal(options.source, 'controllerOperation')
+    retained++
+    return { ready: Promise.resolve({ session: { projections: { faceOf: (key) => faces[key] } } }), release() { released++ } }
+  } }
+  load({ react: runtime.react, sessions })
+  const render = () => runtime.render(() => hooks().LiveReport({ row, onBack: () => {}, onOpen: () => {} }))
+  render()
+  await new Promise(resolve => setImmediate(resolve))
+  let view = render()
+  assert.match(ownText(expand(view)), /Gate 验收：失败/)
+  const c = buildTaskContract({ goal: 'Gate UI regression fixture', category: 'feature' })
+  const report = reviewTaskContract(c, c.gates.map(gate => ({ gateId: gate.id, status: 'pass', note: 'Live updated proof', evidenceRef: 'fixture://live' })))
+  faces.coachTask.set({ ...row.projectionValues.coachTask, review: report, updatedSeq: 7441 })
+  faces.todos.set([{ content: 'Live step', status: 'completed' }])
+  assert.equal(runtime.dirty(), true, 'the live update notified the mounted hook')
+  view = render()
+  const page = ownText(expand(view))
+  assert.match(page, /Gate 验收：通过 · 4\/4 通过/)
+  assert.match(page, /Live updated proof/)
+  assert.match(page, /记录事件 #7441/)
+  assert.match(page, /Live Gate goal/)
+  assert.equal(retained, 1, 'no navigation, polling or re-retain was needed')
+  assert.equal(initialReads, 1, 'only one initial read was needed; subsequent updates came from subscriptions')
+  assert.equal(row.projectionValues.coachTask.review.status, 'fail', 'the list row remained stale throughout')
+  runtime.dispose()
+  assert.equal(released, 1)
+  assert.ok(Object.values(faces).every(face => face.listenerCount() === 0))
+})
+
+ test('authoritative live null clears stale list projections', async () => {
+  const runtime = hookRuntime()
+  const row = gateReviewRow('pass')
+  const faces = Object.fromEntries(['coachTask', 'goal', 'todos'].map(key => [key, liveFace(null)]))
+  const sessions = { retain() { return { ready: Promise.resolve({ session: { projections: { faceOf: key => faces[key] } } }), release() {} } } }
+  load({ react: runtime.react, sessions })
+  const render = () => runtime.render(() => hooks().LiveReport({ row, onBack: () => {}, onOpen: () => {} }))
+  render(); await new Promise(resolve => setImmediate(resolve))
+  const page = ownText(expand(render()))
+  assert.match(page, /独立验收 未提交/)
+  assert.match(page, /本轮未列出待办/)
+  assert.doesNotMatch(page, /Gate 验收：通过/)
+  runtime.dispose()
+})
+
+ test('leaving before session readiness releases once and ignores late data', async () => {
+  load()
+  let resolve
+  const ready = new Promise(done => { resolve = done })
+  let released = 0
+  let published = 0
+  const stop = hooks().observeProjectionSources({ retain() { return { ready, release() { released++ } } } }, SESSION, () => { published++ }, () => { published++ })
+  stop()
+  resolve({ session: { projections: { faceOf: () => liveFace(null) } } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(released, 1)
+  assert.equal(published, 0)
+})
+
+ test('live acquisition failure is reported instead of silently claiming freshness', async () => {
+  const runtime = hookRuntime()
+  const sessions = { retain() { return { ready: Promise.reject(new Error('Fixture connection failure')), release() {} } } }
+  load({ react: runtime.react, sessions })
+  const row = gateReviewRow('fail')
+  const render = () => runtime.render(() => hooks().LiveReport({ row, onBack: () => {}, onOpen: () => {} }))
+  render(); await new Promise(resolve => setImmediate(resolve))
+  const page = ownText(expand(render()))
+  assert.match(page, /实时同步失败：Fixture connection failure/)
+  assert.doesNotMatch(page, /实时投影已订阅/)
+  runtime.dispose()
 })

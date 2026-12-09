@@ -51,5 +51,5 @@ test('the sidebar and the Host tool advise identically for every session state',
 
 test('the plugin still registers its tools and no longer only reads its own state', () => {
   assert.equal(plugin.name, 'dsh-ai-agent-coach')
-  assert.deepEqual(plugin.inject, ['slots', 'layout', 'uiWorkspace'], 'the client must declare the services it uses: ctx.get alone does not reach an injected service')
+  assert.deepEqual(plugin.inject, ['slots', 'layout', 'uiWorkspace', 'sessions'], 'the client must declare the services it uses: ctx.get alone does not reach an injected service')
 })
