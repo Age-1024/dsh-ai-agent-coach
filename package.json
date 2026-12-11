@@ -81,7 +81,8 @@
   },
   "scripts": {
     "smoke": "node scripts/smoke.mjs",
-    "check": "npm run smoke && node --check client/client.js && node --test scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs scripts/gate-review.test.mjs scripts/arena-policy.test.mjs scripts/arena-records.test.mjs && node docs/verification-check.mjs"
+    "check": "npm run smoke && node --check client/client.js && node --test scripts/human-reference.test.mjs scripts/human-judgments.test.mjs scripts/native-judging-unit.test.mjs scripts/record-source.test.mjs scripts/stage-records.test.mjs scripts/automatic-coach.test.mjs scripts/session-projection.test.mjs scripts/client-render.test.mjs scripts/arena.test.mjs scripts/session-task.test.mjs scripts/guidance-parity.test.mjs scripts/coach-projection.test.mjs scripts/json-extract.test.mjs scripts/gate-review.test.mjs scripts/arena-policy.test.mjs scripts/arena-records.test.mjs && node docs/verification-check.mjs",
+    "check:native-ui": "node --test scripts/native-judging-mount.test.mjs"
   },
   "publishConfig": {
     "access": "public",

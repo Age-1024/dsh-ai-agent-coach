@@ -7,6 +7,7 @@ const needle = process.argv[3] || 'tool/result'
 const before = Number(process.argv[4] || 260)
 const after = Number(process.argv[5] || 320)
 const limit = Number(process.argv[6] || 6)
+const pathFilter = process.argv[7] ? new RegExp(process.argv[7]) : null
 
 const fd = openSync(arc, 'r')
 const headerSize = Buffer.alloc(16)
@@ -21,7 +22,7 @@ function walk(node, prefix) {
   for (const [name, value] of Object.entries(node.files || {})) {
     const path = prefix ? `${prefix}/${name}` : name
     if (value.files) walk(value, path)
-    else if (path.startsWith('dsh/node_modules/') && /\/lib\/index\.(m?js)$/.test(path) && !value.unpacked && value.size < 6_000_000) entries.push([path, value])
+    else if (path.startsWith('dsh/node_modules/') && (pathFilter ? pathFilter.test(path) && /\.(m?js)$/.test(path) : /\/lib\/index\.(m?js)$/.test(path)) && !value.unpacked && value.size < 6_000_000) entries.push([path, value])
   }
 }
 walk(root, '')

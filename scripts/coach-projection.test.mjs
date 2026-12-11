@@ -3,7 +3,9 @@
 // also guard against inventing a contract or an arena result from nothing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { coachRecordLine, applyCoachSessionEvent, registerCoachProjection, COACH_RECORD_PREFIX } from '../lib/index.js'
+import { coachRecordLine, applyCoachSessionEvent as rawApplyCoachSessionEvent, registerCoachProjection, COACH_RECORD_PREFIX } from '../lib/index.js'
+import { applyFixtureCoachSessionEvent } from './coach-source-fixture.mjs'
+const applyCoachSessionEvent = applyFixtureCoachSessionEvent(rawApplyCoachSessionEvent)
 
 const contractRecord = {
   kind: 'contract',
@@ -68,7 +70,7 @@ test('unrelated events and malformed records never change the stored content', (
   assert.ok(afterBroken.diagnostics.lastRejected, 'the rejection reason is kept')
   // A malformed marker line is reported rather than swallowed.
   const malformedLine = { type: 'tool/result', seq: 9, data: { message: { content: [{ type: 'text', text: 'COACH-RECORD {not json' }] } } }
-  const afterMalformed = applyCoachSessionEvent(state, malformedLine)
+  const afterMalformed = applyCoachSessionEvent(state, malformedLine, 'coach_task_contract')
   assert.equal(afterMalformed.diagnostics.lastKind, 'unparseable')
   assert.equal(afterMalformed.contract.id, 'coach-feature-x')
 })
@@ -108,7 +110,7 @@ test('the fold reports what it saw, so a silent panel can be explained', () => {
   assert.equal(ok.diagnostics.lastKind, 'arena')
 
   // A marker that cannot be parsed must be reported instead of vanishing.
-  const broken = applyCoachSessionEvent(ok, { type: 'tool/result', seq: 78, data: { message: { content: [{ type: 'text', text: 'COACH-RECORD {broken' }] } } })
+  const broken = applyCoachSessionEvent(ok, { type: 'tool/result', seq: 78, data: { message: { content: [{ type: 'text', text: 'COACH-RECORD {broken' }] } } }, 'coach_evolution_arena')
   assert.equal(broken.diagnostics.lastKind, 'unparseable')
   assert.equal(broken.seen, 2, 'the attempted record is counted')
 
@@ -205,7 +207,7 @@ test('merely mentioning the marker is not a parse failure', () => {
   assert.equal(state.diagnostics, undefined, 'no failure is reported')
   // A line that really starts with the marker and fails to parse still reports.
   const brokenText = 'COACH-RECORD not-json-at-all'
-  const broken = applyCoachSessionEvent(state, { type: 'tool/result', seq: 12, data: { message: { content: [{ type: 'text', text: brokenText }] } } })
+  const broken = applyCoachSessionEvent(state, { type: 'tool/result', seq: 12, data: { message: { content: [{ type: 'text', text: brokenText }] } } }, 'coach_task_contract')
   assert.equal(broken.diagnostics.lastKind, 'unparseable')
 })
 test('the code stamp identifies the code that is actually loaded', async () => {

@@ -1,7 +1,9 @@
 // Offline trace fixtures. No external models or agents execute these tasks.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, buildTaskContract, coachRecordOf, applyCoachSessionEvent, registerCoachProjection, runEvolutionArena, createArenaRun, validateArenaRun, createBoundGateReport, reviewTaskContract } from '../lib/index.js'
+import { apply, buildTaskContract, coachRecordOf, applyCoachSessionEvent as rawApplyCoachSessionEvent, registerCoachProjection, runEvolutionArena, createArenaRun, validateArenaRun, createBoundGateReport, reviewTaskContract } from '../lib/index.js'
+import { applyFixtureCoachSessionEvent, fixtureToolResultEvents, replayFixtureCoachEvents } from './coach-source-fixture.mjs'
+const applyCoachSessionEvent = applyFixtureCoachSessionEvent(rawApplyCoachSessionEvent)
 import { stableDigest } from '../lib/arena-policy.js'
 
 const A = { id: 'a', agent: 'A', output: 'Exact A original: safe behavior and rollback.', evidence: ['fixture://a'] }
@@ -47,12 +49,12 @@ async function make(runId, options = {}) {
  test('independent runs persist without overwriting same-name candidates', async () => {
   const first = await make('first')
   const second = await make('second', { candidates: [{ ...A, output: 'A changed original in second run' }, B] })
-  const events = [meta(1, recordOf(first)), meta(2, recordOf(second))]
-  const state = events.reduce(applyCoachSessionEvent, null)
+  const events = [meta(1, recordOf(first)), meta(2, recordOf(second))].flatMap(result => fixtureToolResultEvents(result))
+  const state = replayFixtureCoachEvents(registerCoachProjection, events)
   assert.equal(state.runs.length, 2)
   assert.equal(state.runs[0].initialCandidates[0].output, A.output)
   assert.notEqual(state.runs[0].initialCandidates[0].versionHash, state.runs[1].initialCandidates[0].versionHash)
-  assert.deepEqual(events.reduce(applyCoachSessionEvent, null).runs, state.runs)
+  assert.deepEqual(replayFixtureCoachEvents(registerCoachProjection, events).runs, state.runs)
 })
 
  test('duplicate delivery is idempotent and same runId cannot replace a finalized run', async () => {
@@ -105,7 +107,7 @@ async function make(runId, options = {}) {
     read.run.contract.goal = 'mutated caller copy'
     assert.equal(state.runs[0].contract.goal, contract.goal)
     const beforeRead = state.runs
-    state = applyCoachSessionEvent(state, { type: 'tool/result', seq: 4, data: { meta: reader.output.presentationMeta({}, read), message: { content: [{ type: 'text', text: `COACH-RECORD ${JSON.stringify(coachRecordOf(buildTaskContract({ goal: 'Injected read-only marker', category: 'feature' })))}` }] } } })
+    state = applyCoachSessionEvent(state, { type: 'tool/result', seq: 4, data: { meta: reader.output.presentationMeta({}, read), message: { content: [{ type: 'text', text: `COACH-RECORD ${JSON.stringify(coachRecordOf(buildTaskContract({ goal: 'Injected read-only marker', category: 'feature' })))}` }] } } }, 'coach_arena_report')
     assert.deepEqual(state.runs, beforeRead)
     assert.equal(state.contract.id, contract.id)
     assert.equal((await reader.execute({ runId: 'not-owned-run' }, exec)).run, undefined)
@@ -164,7 +166,7 @@ async function make(runId, options = {}) {
   const dispose = apply({ tools: { register(tool) { tools.set(tool.name, tool); return () => {} } } })
   try {
     const output = await tools.get('coach_autonomous_orchestrate').execute({ goal: '验证只读接口', candidates: [A, B], judgeRoute: { provider: 'fixture', model: 'fixture' } }, { ctx: { llm: judge() } })
-    const state = applyCoachSessionEvent(null, { type: 'tool/result', seq: 1, data: { meta: tools.get('coach_autonomous_orchestrate').output.presentationMeta({}, output) } })
+    const state = applyCoachSessionEvent(null, { type: 'tool/result', seq: 1, data: { meta: tools.get('coach_autonomous_orchestrate').output.presentationMeta({}, output) } }, 'coach_autonomous_orchestrate')
     assert.equal(state.runs.length, 1)
     assert.equal(state.contract.id, output.orchestration.contract.id)
     assert.equal(state.runs[0].history[0].comparisons.length, 1)
@@ -205,9 +207,9 @@ function reseal(run) {
     const run = structuredClone(sample)
     run.runId = `capacity-${index}`; run.arena.runId = run.runId
     run.decisions.forEach(decision => { decision.run = run.runId })
-    return meta(index + 1, recordOf(reseal(run)))
-  })
-  const state = events.reduce(applyCoachSessionEvent, null)
+    return fixtureToolResultEvents(meta(index + 1, recordOf(reseal(run))))
+  }).flat()
+  const state = replayFixtureCoachEvents(registerCoachProjection, events)
   assert.equal(state.runs.length, 100)
   const rejected = applyCoachSessionEvent(state, meta(101, recordOf(await make('capacity-extra'))))
   assert.equal(rejected.runs.length, 100)

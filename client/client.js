@@ -3,10 +3,11 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     const module = { exports: {} }
     const React = require('react')
-    const { createElement: h, useState, useEffect, useSyncExternalStore } = React
+    const { createElement: h, useState, useRef, useEffect, useSyncExternalStore } = React
 
     const NAME = 'dsh-ai-agent-coach'
     const PANEL_ID = 'ai-agent-coach'
+    const CLIENT_REVISION = 'native-human-r1'
 
     const coachSessionId = (sessionId) => typeof sessionId === 'string' && sessionId.trim() && sessionId.trim() !== 'current' ? sessionId.trim() : null
 
@@ -102,7 +103,7 @@ window.__ModuleLoader__.load({
     // Everything the coach shows about a session comes from the Host's own
     // projections on that session's list row: `goal`, `todos`, and the coach
     // record this plugin's Host half folds from its tools.
-    const reviewLabels = { pass: '通过', fail: '失败', blocked: '阻塞', invalid: '无效' }
+    const reviewLabels = { pass: '结构检查通过', fail: '结构检查失败', blocked: '阻塞', invalid: '无效' }
     function reviewOf(coach) {
       const invalid = (reason) => ({ status: 'invalid', results: [], errors: [reason], summary: reason })
       if (coach?.reviewIssue) return invalid(coach.reviewIssue)
@@ -153,20 +154,20 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'aac-list' }, rows.map((row) => {
               const facts = sessionFacts(row)
               const label = facts.goal || row.displayTitle || (row.blank ? '尚未输入目标' : '未命名会话')
-              return h('button', { className: 'aac-row', type: 'button', key: row.id, onClick: () => onOpen(row.id) },
+              return h('button', { className: 'aac-row', type: 'button', key: row.id, 'data-session-id': row.id, onClick: () => onOpen(row.id) },
                 h('div', { className: 'aac-row-top' },
                   h('span', { className: 'aac-row-title' }, label),
                   h('span', { className: 'aac-row-tag' }, row.running ? '最近报告：运行中' : row.blank ? '等待输入' : '最近报告：空闲')),
                 h('div', { className: 'aac-row-sum' },
                   h('span', null, progressLabel(facts.progress)),
                   facts.next.kind === 'continue' ? h('span', { className: 'doing' }, `进行中：${facts.next.text}`) : null,
-                  h('span', null, `独立验收：${reviewLabel(facts.review)}`)))
+                  h('span', null, `Gate记录：${reviewLabel(facts.review)} · 独立验收：未验证`)))
             }))
             : h('div', { className: 'aac-empty' }, ready ? '暂无会话，新建会话并输入目标即可开始。' : '会话数据未就绪，请检查连接或稍后重试。')),
-        h('p', { className: 'aac-note' }, '「本轮未列出待办」表示 AI 本轮没有记录步骤，「待办未加载」表示进度数据尚未同步。验收通过只会来自独立评审。'))
+        h('p', { className: 'aac-note' }, '「本轮未列出待办」表示 AI 本轮没有记录步骤，「待办未加载」表示进度数据尚未同步。Gate记录只反映结构检查；原始证据与独立评审仍需另行核实。'))
     }
 
-    function ContractCard({ contract, review }) {
+    function ContractCard({ contract, review, stageState }) {
       if (!contract) {
         return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
           h('div', { className: 'aac-card-head' }, h('h2', null, '契约'), h('span', null, '尚未生成')),
@@ -177,14 +178,14 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
         h('div', { className: 'aac-card-head' }, h('h2', null, '契约'), h('span', null, `${contract.categoryLabel} · ${contract.stages.length} 阶段 / ${contract.gates.length} Gate`)),
         h('div', { className: 'aac-list' },
-          h('p', { className: 'aac-note', style: { padding: '6px 8px' } }, `Gate 验收：${reviewLabel(review)}${review && Number.isFinite(review.total) ? ` · ${review.passed}/${review.total} 通过` : ''}`),
+          h('p', { className: 'aac-note', style: { padding: '6px 8px' } }, `Gate记录状态：${reviewLabel(review)}${review && Number.isFinite(review.total) ? ` · ${review.passed}/${review.total} 通过` : ''}`),
           review?.summary ? h('p', { className: 'aac-note', style: { padding: '0 8px' } }, review.summary) : null,
           review?.errors?.length ? h('p', { className: 'aac-note', style: { padding: '0 8px' } }, `错误：${review.errors.join('；')}`) : null,
           h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '阶段'), contract.stages.map((stage) => h('div', { className: 'aac-step', key: `s-${stage.order}` },
             h('span', { className: 'aac-idx' }, stage.order),
-            h('div', null, h('span', { className: 'aac-step-name' }, stage.title)),
-            h('span', { className: 'aac-tag' }, '待证据')))),
-          h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, '独立 Gate（每个都需要可复核证据）'), contract.gates.map((gate) => {
+            h('div', null, h('span', { className: 'aac-step-name' }, `${stage.id ? `${stage.id} · ` : ''}${stage.title}`), h('span', { className: 'aac-step-sub' }, stageState?.stages?.find(item => item.id === stage.id)?.note || ''), h('span', { className: 'aac-step-sub' }, stageState?.stages?.find(item => item.id === stage.id)?.evidenceRef ? `阶段证据：${stageState.stages.find(item => item.id === stage.id).evidenceRef}` : '')),
+            h('span', { className: 'aac-tag' }, ({ pending: '待证据', in_progress: '执行者报告：进行中', 'awaiting-review': '已报告，待核验', blocked: '阻塞', failed: '失败', 'gate-recorded': 'Gate结果已记录（非独立核实）' })[stageState?.stages?.find(item => item.id === stage.id)?.status] || '待证据')))),
+          h('div', { style: { padding: '6px 8px' } }, h('div', { className: 'aac-step-sub' }, 'Gate结构检查记录（原始证据仍需独立核验）'), contract.gates.map((gate) => {
             const result = review?.results?.find((item) => item.gateId === gate.id)
             const status = result?.status || (review?.status === 'invalid' ? 'invalid' : null)
             return h('div', { className: 'aac-step', key: `g-${gate.id}` },
@@ -199,6 +200,21 @@ window.__ModuleLoader__.load({
                 result?.error ? h('span', { className: 'aac-step-sub' }, `错误：${result.error}`) : null),
               h('span', { className: 'aac-tag' }, status ? reviewLabels[status] || '无效' : '未提交'))
           }))))
+    }
+
+    function StageReportsCard({ reports }) {
+      if (!Array.isArray(reports) || !reports.length) return null
+      const labels = { in_progress: '进行中', reported: '已报告待核验', blocked: '阻塞', failed: '失败' }
+      return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+        h('div', { className: 'aac-card-head' }, h('h2', null, '阶段执行记录'), h('span', null, `${reports.length} 条 · 非独立验收`)),
+        h('div', { className: 'aac-list' }, reports.map(report => h('div', { className: 'aac-step', key: report.id },
+          h('span', { className: 'aac-idx' }, '记'),
+          h('div', null, h('span', { className: 'aac-step-name' }, `${report.stageId} · ${labels[report.status] || '无效'}`),
+            h('span', { className: 'aac-step-sub' }, report.note),
+            h('span', { className: 'aac-step-sub' }, `证据：${report.evidenceRef || '未提交'}`),
+            h('span', { className: 'aac-step-sub' }, `契约版本：${report.contractHash}`),
+            h('span', { className: 'aac-step-sub' }, `来源：${report.source?.toolName || '未知'} · 调用 ${report.source?.callId || '未知'} · 事件 #${report.source?.resultSeq ?? '?'}`)),
+          h('span', { className: 'aac-tag' }, '执行者报告')))))
     }
 
     function ArenaCard({ arena }) {
@@ -224,9 +240,8 @@ window.__ModuleLoader__.load({
           h('p', { className: 'aac-note', style: { margin: '2px 8px' } }, '竞技结论只是方向选择，不是可交付成品；方案仍需执行并通过独立 Gate。')))
     }
 
-    // Human judging. The client cannot call this plugin's tools, so the panel does
-    // the one thing it honestly can: it composes the exact instruction and copies
-    // it, and the agent records it with coach_record_decision. Nothing is sent.
+    // Human judging uses the Host's logged native command channel. It never sends
+    // a chat prompt, calls a judge model or treats admission as persistence.
     // Records accumulate across arena runs, so anything that compares candidates
     // must be scoped to one run: ranking a 39 from a no-judge round against a 100
     // from a judged round would be a comparison that never happened.
@@ -240,7 +255,272 @@ window.__ModuleLoader__.load({
       return list.filter((item) => item?.run === run)
     }
 
-    function JudgingCard({ arena, decisions, sessions, rankedCandidates }) {
+    const HUMAN_FIELDS = ['id', 'requestId', 'inputHash', 'parentSessionId', 'sourceCommandId', 'runId', 'runHash', 'contractHash', 'candidateId', 'candidateHash', 'action', 'score', 'reason', 'actor', 'createdAt', 'eligibility', 'executionAuthorized']
+    const sameJson = (left, right) => {
+      if (left === right) return true
+      if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false
+      const keys = Object.keys(left).sort(), other = Object.keys(right).sort()
+      return keys.length === other.length && keys.every((key, i) => key === other[i] && sameJson(left[key], right[key]))
+    }
+    const stableJson = value => Array.isArray(value) ? `[${value.map(stableJson).join(',')}]` : value && typeof value === 'object' ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}` : JSON.stringify(value)
+    async function digestRequest(value) {
+      if (!globalThis.crypto?.subtle || typeof TextEncoder !== 'function') throw new Error('缺少安全哈希能力，无法确认回执')
+      const bytes = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(stableJson(value)))
+      return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
+    }
+    const JOURNAL_KEY = 'dsh-ai-coach.pending-judgments.v1'
+    function pendingMarker(sessionId, request, inputHash) {
+      return { schema: 'dsh-ai-agent-coach/marker/v2', sessionId, requestId: request.requestId, runId: request.runId, runHash: request.runHash, inputHash }
+    }
+    function readJudgmentJournal(storage, sessionId, run) {
+      try {
+        if (!storage || !coachSessionId(sessionId) || !run?.runId || !/^[a-f0-9]{64}$/.test(run?.integrity?.hash || '')) return { status: 'unavailable' }
+        const raw = storage.getItem(JOURNAL_KEY) || '{}'
+        if (raw.length > 65536) return { status: 'invalid' }
+        const parsed = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { status: 'invalid' }
+        const entry = Object.hasOwn(parsed, sessionId) ? parsed[sessionId] : null
+        if (!entry) return { status: 'empty' }
+        if (entry.schema === 'dsh-ai-agent-coach/marker/v2' && entry.sessionId === sessionId) {
+          if (!/^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/.test(entry.requestId || '') || typeof entry.runId !== 'string' || !entry.runId.trim() || !/^[a-f0-9]{64}$/.test(entry.runHash || '') || !/^[a-f0-9]{64}$/.test(entry.inputHash || '')) return { status: 'invalid' }
+          if (Object.keys(entry).sort().join(',') !== ['schema','sessionId','requestId','runId','runHash','inputHash'].sort().join(',')) return { status: 'invalid' }
+          return { status: 'marker', entry }
+        }
+        if (entry.schema === 'dsh-ai-agent-coach/expired/v1' && entry.sessionId === sessionId) {
+          if (Object.keys(entry).sort().join(',') !== ['schema','sessionId','requestId','runId','runHash','inputHash'].sort().join(',') || !/^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/.test(entry.requestId || '') || typeof entry.runId !== 'string' || !entry.runId.trim() || !/^[a-f0-9]{64}$/.test(entry.runHash || '') || !/^[a-f0-9]{64}$/.test(entry.inputHash || '')) return { status: 'invalid' }
+          return { status: 'marker', entry }
+        }
+        const request = entry.request
+        if (entry.schema === 'dsh-ai-agent-coach/pending/v1' && entry.sessionId === sessionId && request && /^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/.test(request.requestId || '') && typeof request.runId === 'string' && request.runId.trim() && /^[a-f0-9]{64}$/.test(request.runHash || '') && /^[a-f0-9]{64}$/.test(entry.inputHash || '')) {
+          const marker = pendingMarker(sessionId, request, entry.inputHash)
+          storage.setItem(JOURNAL_KEY, JSON.stringify({ ...parsed, [sessionId]: marker }))
+          const after = JSON.parse(storage.getItem(JOURNAL_KEY) || '{}')
+          return sameJson(after[sessionId], marker) ? { status: 'marker', entry: marker } : { status: 'unavailable' }
+        }
+        // Invalid or unrecognised legacy records remain locked; never use them to
+        // authorize a command or display success. Do not silently delete user data.
+        return { status: 'invalid' }
+      } catch { return { status: 'unavailable' } }
+    }
+    function writeJudgmentJournal(storage, sessionId, entry) {
+      try {
+        if (!storage || !coachSessionId(sessionId) || entry?.sessionId !== sessionId || entry.schema !== 'dsh-ai-agent-coach/marker/v2' || Object.keys(entry).sort().join(',') !== ['schema','sessionId','requestId','runId','runHash','inputHash'].sort().join(',')) return false
+        const raw = storage.getItem(JOURNAL_KEY) || '{}'
+        if (raw.length > 65536) return false
+        const parsed = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.hasOwn(parsed, sessionId) || Object.keys(parsed).length >= 20) return false
+        const next = JSON.stringify({ ...parsed, [sessionId]: entry })
+        if (next.length > 65536) return false
+        storage.setItem(JOURNAL_KEY, next)
+        const check = JSON.parse(storage.getItem(JOURNAL_KEY) || '{}')
+        return sameJson(check[sessionId], entry)
+      } catch { return false }
+    }
+    function clearJudgmentJournal(storage, sessionId, requestId) {
+      try {
+        if (!storage) return false
+        const parsed = JSON.parse(storage.getItem(JOURNAL_KEY) || '{}')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (parsed[sessionId]?.request?.requestId || parsed[sessionId]?.requestId) !== requestId) return false
+        delete parsed[sessionId]
+        storage.setItem(JOURNAL_KEY, JSON.stringify(parsed))
+        const after = JSON.parse(storage.getItem(JOURNAL_KEY) || '{}')
+        return Boolean(after && typeof after === 'object' && !Array.isArray(after) && !Object.hasOwn(after, sessionId))
+      } catch { return false }
+    }
+    function verifyJudgmentReceipt(task, sessionId, request, inputHash) {
+      if (!task || task.ownerSessionId !== sessionId || !request || !/^[a-f0-9]{64}$/.test(inputHash || '')) return { status: 'unknown', text: '等待本会话投影与输入哈希' }
+      if (!Array.isArray(task.judgmentReceipts) || !Array.isArray(task.humanJudgments)) return { status: 'unknown', text: '回执投影尚未加载' }
+      const currentRun = (task.runs || []).find(item => item?.runId === request.runId)
+      if (!currentRun || currentRun.integrity?.hash !== request.runHash || currentRun.contractHash !== request.contractHash) return { status: 'unknown', text: '场次已改变，不能确认旧请求' }
+      const matches = task.judgmentReceipts.filter(item => item?.requestId === request.requestId)
+      if (!matches.length) return { status: 'unknown', text: '等待宿主保存回执' }
+      if (matches.some(item => item.parentSessionId !== sessionId || item.inputHash !== inputHash || item.schema !== 'dsh-ai-agent-coach/human-receipt/v1' || typeof item.duplicate !== 'boolean' || !item.commandId) || new Set(matches.map(item => item.commandId)).size !== matches.length) return { status: 'unknown', text: '回执重复或身份存在冲突，未确认保存' }
+      if (matches.length === 1 && matches[0].status === 'rejected') return { status: 'rejected', text: matches[0].message || '宿主拒绝了请求' }
+      if (matches.some(item => item.status !== 'saved' || !item.record)) return { status: 'unknown', text: '回执结论存在冲突，未确认保存' }
+      const primaries = matches.filter(item => item.duplicate === false)
+      if (primaries.length !== 1 || matches.some(item => typeof item.commandId !== 'string' || !item.commandId.trim() || item.commandId.length > 256)) return { status: 'unknown', text: '缺少唯一原始回执或命令身份无效，未确认保存' }
+      const receipt = primaries[0], rec = receipt.record
+      if (rec.actor !== 'human-command' || !Number.isFinite(rec.createdAt) || rec.createdAt < 0 || rec.executionAuthorized !== false || rec.sourceCommandId !== receipt.commandId || matches.some(item => !sameJson(item.record, rec))) return { status: 'unknown', text: '回执身份或来源不完整，未确认保存' }
+      for (const key of ['requestId', 'runId', 'runHash', 'contractHash', 'candidateId', 'candidateHash', 'action', 'score', 'reason']) if (rec[key] !== request[key]) return { status: 'unknown', text: '回执与请求不一致，未确认保存' }
+      if (rec.parentSessionId !== sessionId || rec.inputHash !== inputHash) return { status: 'unknown', text: '回执会话或哈希不一致，未确认保存' }
+      const records = task.humanJudgments.filter(item => item?.requestId === request.requestId && item?.parentSessionId === sessionId)
+      if (records.length !== 1 || HUMAN_FIELDS.some(key => !Object.hasOwn(rec, key) || !Object.hasOwn(records[0], key) || !sameJson(rec[key], records[0][key]))) return { status: 'unknown', text: '人工记录缺失、重复或不一致，未确认保存' }
+      return { status: 'saved', text: '已保存人工评判；未执行候选代码，也不代表独立验收' }
+    }
+    async function reconcileExpiredJudgment(task, sessionId, marker) {
+      if (!task || task.ownerSessionId !== sessionId || marker?.sessionId !== sessionId || !/^[a-f0-9]{64}$/.test(marker.inputHash || '')) return { status: 'unknown', text: '等待本会话持久回执' }
+      const records = (Array.isArray(task.humanJudgments) ? task.humanJudgments : []).filter(item => item?.requestId === marker.requestId && item?.parentSessionId === sessionId)
+      if (!records.length) {
+        const run = (Array.isArray(task.runs) ? task.runs : []).find(item => item?.runId === marker.runId && item?.integrity?.hash === marker.runHash)
+        const receipts = (Array.isArray(task.judgmentReceipts) ? task.judgmentReceipts : []).filter(item => item?.requestId === marker.requestId)
+        const receipt = receipts[0]
+        if (run && receipts.length === 1 && receipt?.schema === 'dsh-ai-agent-coach/human-receipt/v1' && receipt.parentSessionId === sessionId && receipt.inputHash === marker.inputHash && receipt.status === 'rejected' && receipt.record === null && receipt.duplicate === false && typeof receipt.commandId === 'string' && receipt.commandId.trim() && receipt.commandId.length <= 256 && typeof receipt.code === 'string' && receipt.code.trim()) {
+          return { status: 'rejected', text: receipt.message || '宿主已拒绝该请求，未保存人工评判' }
+        }
+        return { status: 'unknown', text: '等待唯一的人工记录或匹配的宿主拒绝回执' }
+      }
+      if (records.length !== 1) return { status: 'unknown', text: '等待唯一的人工记录' }
+      const record = records[0]
+      const request = Object.fromEntries(['requestId','runId','runHash','contractHash','candidateId','candidateHash','action','score','reason'].map(key => [key, record[key]]))
+      if (request.runId !== marker.runId || request.runHash !== marker.runHash) return { status: 'unknown', text: '场次身份不匹配' }
+      try {
+        if (await digestRequest(request) !== marker.inputHash) return { status: 'unknown', text: '记录哈希不匹配' }
+        return verifyJudgmentReceipt(task, sessionId, request, marker.inputHash)
+      } catch { return { status: 'unknown', text: '无法核对请求哈希' } }
+    }
+    async function sendHumanCommand(sessions, sessionId, request, stillCurrent, timeoutMs = 15000) {
+      if (!sessions?.retain || !coachSessionId(sessionId)) throw new Error('当前会话服务不可用')
+      let ref, timer, dispatched = false
+      const controller = new AbortController()
+      let timedOut = false
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => { timedOut = true; controller.abort(); reject(new Error('等待超时，保存状态未知；宿主命令可能仍在执行，暂不能重试')) }, timeoutMs) })
+      const alive = () => !timedOut && stillCurrent()
+      try {
+        ref = sessions.retain(sessionId, { source: 'controllerOperation', signal: controller.signal })
+        const binding = await Promise.race([ref.ready, timeout])
+        if (!alive()) return { status: 'cancelled', dispatched }
+        if (ref.sessionId !== sessionId || binding?.sessionId !== sessionId || binding?.session?.sessionId !== sessionId || typeof binding.session.command !== 'function') throw new Error('会话身份不匹配，未提交')
+        dispatched = true
+        const result = await Promise.race([binding.session.command(`/coach-judge ${JSON.stringify(request)}`), timeout])
+        if (!alive()) return { status: 'cancelled', dispatched }
+        if (result?.ok !== true) throw new Error(result?.error?.message || '命令传输失败，保存状态未知')
+        if (result.value?.matched !== true) throw new Error('原生命令未匹配或返回值无效，未确认保存')
+        return { status: 'awaiting', dispatched }
+      } catch (error) {
+        const failure = new Error(error?.message || '原生命令调用失败')
+        failure.dispatched = dispatched
+        throw failure
+      } finally {
+        clearTimeout(timer)
+        try { ref?.release() } catch { /* failure must not change an unknown outcome to success */ }
+      }
+    }
+
+    function JudgingCard({ run, sessionId, coach, sessions, enabled = false }) {
+      const [candidateKey, setCandidateKey] = useState('')
+      const [action, setAction] = useState('pick')
+      const [score, setScore] = useState('')
+      const [reason, setReason] = useState('')
+      const [pending, setPending] = useState(null)
+      const [marker, setMarker] = useState(null)
+      const [markerOutcome, setMarkerOutcome] = useState(null)
+      const [message, setMessage] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [receiptTimedOut, setReceiptTimedOut] = useState(false)
+      const [recovery, setRecovery] = useState('checking')
+      const [rememberReason, setRememberReason] = useState(false) // consent to a durable, reason-free pending marker only
+      const mounted = typeof useRef === 'function' ? useRef(false) : { current: false }
+      const epoch = typeof useRef === 'function' ? useRef(0) : { current: 0 }
+      const lock = typeof useRef === 'function' ? useRef(false) : { current: false }
+      const receiptTimer = typeof useRef === 'function' ? useRef(null) : { current: null }
+      const liveIdentity = typeof useRef === 'function' ? useRef(null) : { current: null }
+      const identity = JSON.stringify([sessionId, run?.runId, run?.integrity?.hash, run?.contractHash])
+      liveIdentity.current = identity
+      if (typeof useEffect === 'function') useEffect(() => {
+        mounted.current = true; epoch.current += 1
+        setPending(null); setMarker(null); setMarkerOutcome(null); setMessage(''); setBusy(false); setReceiptTimedOut(false); lock.current = false
+        return () => { mounted.current = false; epoch.current += 1; clearTimeout(receiptTimer.current); receiptTimer.current = null }
+      }, [sessionId, run?.runId, run?.integrity?.hash, run?.contractHash])
+      const candidates = Array.isArray(run?.history?.at(-1)?.candidates) ? run.history.at(-1).candidates.filter(item => typeof item?.id === 'string' && item.id.trim() && typeof item?.agent === 'string' && /^[a-f0-9]{64}$/.test(item?.versionHash || '')) : []
+      const canJudge = Boolean(coachSessionId(sessionId) && run?.runId && /^[a-f0-9]{64}$/.test(run?.integrity?.hash || '') && candidates.length)
+      const selected = candidates.find(item => JSON.stringify([item.id, item.versionHash]) === candidateKey)
+      const outcome = pending ? verifyJudgmentReceipt(coach, sessionId, pending.request, pending.inputHash) : null
+      if (typeof useEffect === 'function') useEffect(() => {
+        let active = true
+        const token = epoch.current
+        const stillCurrent = () => active && mounted.current && epoch.current === token && liveIdentity.current === identity
+        setRecovery('checking')
+        const existing = readJudgmentJournal(typeof sessionStorage === 'undefined' ? null : sessionStorage, sessionId, run)
+        if (existing.status === 'marker' && stillCurrent()) {
+          setMarker(existing.entry); setRecovery('marker'); setMessage('发现本标签页未确认请求；等待宿主对账，不会自动重发')
+        } else if (stillCurrent()) setRecovery(existing.status)
+        return () => { active = false }
+      }, [sessionId, run?.runId, run?.integrity?.hash, run?.contractHash])
+      if (typeof useEffect === 'function') useEffect(() => {
+        if (!marker || pending || !coach) return undefined
+        let active = true
+        const token = epoch.current
+        reconcileExpiredJudgment(coach, sessionId, marker).then(result => {
+          if (!active || !mounted.current || epoch.current !== token || liveIdentity.current !== identity) return
+          setMarkerOutcome(result)
+          if (['saved', 'rejected'].includes(result.status)) {
+            if (clearJudgmentJournal(typeof sessionStorage === 'undefined' ? null : sessionStorage, sessionId, marker.requestId)) { setRecovery('empty'); setMarker(null) }
+            else { setRecovery('unavailable'); setMessage('回执已到达，但本地标记无法清理；禁止新提交') }
+          }
+        })
+        return () => { active = false }
+      }, [marker?.requestId, coach, sessionId, identity, pending])
+      if (typeof useEffect === 'function') useEffect(() => {
+        if (!pending || outcome?.status !== 'unknown') return undefined
+        const timer = setTimeout(() => { if (mounted.current && liveIdentity.current === identity) setReceiptTimedOut(true) }, 15000)
+        receiptTimer.current = timer
+        return () => { clearTimeout(timer); if (receiptTimer.current === timer) receiptTimer.current = null }
+      }, [pending?.request?.requestId, outcome?.status, identity])
+      if (typeof useEffect === 'function') useEffect(() => {
+        if (!pending || !['saved', 'rejected'].includes(outcome?.status)) return
+        if (!clearJudgmentJournal(typeof sessionStorage === 'undefined' ? null : sessionStorage, sessionId, pending.request.requestId)) {
+          setRecovery('unavailable'); setMessage('回执已到达，但本地待确认记录无法清理；禁止新提交')
+          return
+        }
+        setRecovery('empty')
+      }, [pending?.request?.requestId, outcome?.status, sessionId])
+      // Locked until mounted-UI, recovery and independent-review gates pass.
+      // Unit tests of helpers do not authorize invoking the native command.
+      const nativeJudgingReady = enabled === true && coach?.ownerSessionId === sessionId && typeof sessions?.retain === 'function' && typeof useRef === 'function' && typeof useEffect === 'function' && typeof globalThis.crypto?.randomUUID === 'function' && typeof globalThis.crypto?.subtle?.digest === 'function' && typeof TextEncoder === 'function'
+      const save = async (event) => {
+        event?.preventDefault?.()
+        if (!nativeJudgingReady || lock.current || pending || recovery !== 'empty' || !rememberReason || !canJudge || !selected || candidates.filter(item => item.id === selected.id && item.versionHash === selected.versionHash).length !== 1 || !sessions || !globalThis.crypto?.randomUUID) return
+        const number = Number(score)
+        if (!score.trim() || !Number.isInteger(number) || number < 0 || number > 100 || !reason.trim() || reason.trim().length > 2000) { setMessage('请输入0–100整数评分和1–2000字理由'); return }
+        lock.current = true; setBusy(true); setMarkerOutcome(null); setMarker(null); setReceiptTimedOut(false); setMessage('提交中，等待宿主回执')
+        const token = epoch.current
+        const stillCurrent = () => mounted.current && epoch.current === token && liveIdentity.current === identity
+        let submission = null
+        const clearUnsent = () => submission && clearJudgmentJournal(typeof sessionStorage === 'undefined' ? null : sessionStorage, sessionId, submission.requestId)
+        try {
+          const payload = { requestId: globalThis.crypto.randomUUID(), runId: run.runId, runHash: run.integrity.hash, contractHash: run.contractHash,
+            candidateId: selected.id, candidateHash: selected.versionHash, action, score: number, reason: reason.trim() }
+          const hash = await digestRequest(payload)
+          if (!stillCurrent()) return
+          const entry = pendingMarker(sessionId, payload, hash)
+          if (!writeJudgmentJournal(typeof sessionStorage === 'undefined' ? null : sessionStorage, sessionId, entry)) throw new Error('无法安全保留未确认请求，未提交命令')
+          submission = payload
+          if (!stillCurrent()) { clearUnsent(); return }
+          setPending({ request: payload, inputHash: hash })
+          setRecovery('marker')
+          const result = await sendHumanCommand(sessions, sessionId, payload, stillCurrent)
+          if (result.status === 'cancelled' && result.dispatched === false) {
+            const cleared = clearUnsent()
+            if (stillCurrent()) { if (cleared) { setPending(null); setRecovery('empty') } else setRecovery('unavailable'); setMessage('命令尚未发送，已取消') }
+          } else if (stillCurrent() && result.status === 'awaiting') setMessage('命令已匹配，等待本会话持久回执；不是已保存')
+        } catch (error) {
+          if (error?.dispatched === false && clearUnsent() && stillCurrent()) { setPending(null); setRecovery('empty') }
+          if (stillCurrent()) setMessage(error?.message || '提交失败，保存状态未知')
+        }
+        finally { if (stillCurrent()) { lock.current = false; setBusy(false) } }
+      }
+      // `session.command` does not expose cancellation. Even after a UI timeout
+      // or navigation, the already-admitted host command may still commit.
+      // Do not allow a second invocation until a durable receipt is observed.
+
+      return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+        h('div', { className: 'aac-card-head' }, h('h2', null, '人工评判'), h('span', null, canJudge ? '本会话原生命令' : '缺少完整场次，仅读')),
+        h('div', { className: 'aac-list' }, h('p', { className: 'aac-note' }, '仅记录人工选择，不执行候选代码；保存以当前会话持久回执为准。'),
+          canJudge ? h('form', { onSubmit: save },
+            h('label', null, '候选版本', h('select', { value: candidateKey, onChange: event => setCandidateKey(event.target.value), required: true }, h('option', { value: '' }, '选择候选'), candidates.map(item => h('option', { key: `${item.id}:${item.versionHash}`, value: JSON.stringify([item.id, item.versionHash]) }, `${item.agent} · ${item.id} · ${item.versionHash.slice(0, 12)}`)))),
+            h('label', null, '动作', h('select', { value: action, onChange: event => setAction(event.target.value) }, h('option', { value: 'pick' }, '选中'), h('option', { value: 'retire' }, '淘汰'), h('option', { value: 'restore' }, '恢复'))),
+            h('label', null, '评分', h('input', { type: 'number', min: 0, max: 100, step: 1, value: score, onChange: event => setScore(event.target.value), required: true })),
+            h('label', null, '理由', h('textarea', { value: reason, maxLength: 2000, onChange: event => setReason(event.target.value), required: true })),
+            h('label', null, h('input', { type: 'checkbox', checked: rememberReason, onChange: event => setRememberReason(event.target.checked) }), '允许本标签页保存本次请求的会话/场次标识与输入摘要（SHA-256，非加密），直到宿主回执确认；不保存理由或评分。注意：提交后理由仍会记入宿主会话日志，请勿输入敏感信息'),
+            recovery !== 'empty' && !pending ? h('p', { className: 'aac-note' }, `待确认记录不可用或不属于当前场次（${recovery}）；为避免重复评判，禁止新提交。`) : null,
+            h('button', { className: 'aac-btn', type: 'submit', disabled: !nativeJudgingReady || busy || !sessions || Boolean(pending) || recovery !== 'empty' || !rememberReason }, nativeJudgingReady ? (busy ? '提交中' : '提交人工评判') : '评判入口暂不可用'),
+            pending && outcome?.status === 'unknown' ? h('p', { className: 'aac-note' }, '命令可能仍在宿主执行；未收到持久回执前不能重试或提交新评判。') : null,
+            pending && recovery === 'empty' && ['saved', 'rejected'].includes(outcome?.status) ? h('button', { type: 'button', className: 'aac-btn', onClick: () => { setPending(null); setMessage(''); setReceiptTimedOut(false) } }, '开始新评判') : null) : h('p', { className: 'aac-note' }, '没有完整场次及候选版本，历史记录只读。'),
+          h('p', { className: 'aac-note', role: 'status' }, outcome?.status === 'saved' || outcome?.status === 'rejected' ? outcome.text : markerOutcome?.status === 'saved' || markerOutcome?.status === 'rejected' ? markerOutcome.text : receiptTimedOut ? '回执等待超时，保存状态未知；命令可能仍在执行，请等待持久回执，不能重试' : message || outcome?.text || '尚未提交'),
+          (coach?.humanJudgments || []).filter(item => item.parentSessionId === sessionId && item.runId === run?.runId && item.runHash === run?.integrity?.hash && item.actor === 'human-command' && item.executionAuthorized === false).map(item => h('p', { className: 'aac-note', key: item.id }, `已保存的人工记录 ${item.action} · ${item.candidateId} · ${item.score} 分：${item.reason}；未执行候选`))))
+    }
+
+    function LegacyJudgingCard({ arena, decisions, sessions, rankedCandidates }) {
       const candidates = Array.isArray(rankedCandidates) ? rankedCandidates : Array.isArray(decisions) && decisions.length
         ? [...new Map(sameRun(decisions, arena?.runId || latestRun(decisions)).filter((item) => item.kind === 'judge' && item.agent).map((item) => [item.agent, item])).values()]
           .map((item) => ({ agent: item.agent, score: item.score, reason: item.reason, thinking: item.thinking }))
@@ -391,7 +671,7 @@ window.__ModuleLoader__.load({
         h('h2', { className: 'aac-title', style: { marginTop: 0 } }, label),
         // What this page actually read from the session projection. Without it, an
         // empty section cannot be told apart from data that never arrived.
-        h('p', { className: 'aac-sub' }, `数据来源：本会话投影 · 契约 ${facts.coach?.contract ? `${facts.coach.contract.stages.length} 阶段/${facts.coach.contract.gates.length} Gate` : '无'} · 竞技 ${facts.coach?.arena ? facts.coach.arena.status : '无'} · 抉择 ${Array.isArray(facts.coach?.decisions) ? facts.coach.decisions.length : 0} 条`),
+        h('p', { className: 'aac-sub' }, `数据来源：本会话投影 · 契约 ${facts.coach?.contract ? `${facts.coach.contract.stages.length} 阶段/${facts.coach.contract.gates.length} Gate` : '无'} · 竞技 ${facts.coach?.arena ? facts.coach.arena.status : '无'} · 抉择 ${Array.isArray(facts.coach?.decisions) ? facts.coach.decisions.length : 0} 条 · 原生人工 ${Array.isArray(facts.coach?.humanJudgments) ? facts.coach.humanJudgments.length : 0} 条`),
         // Clicking the session opens that conversation: the report is a view of the
         // session, so getting back to the conversation must take one click.
         h('p', { className: 'aac-sub' },
@@ -399,7 +679,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aac-stats' },
           h('div', { className: 'aac-stat' }, h('small', null, '本轮待办'), h('b', null, facts.progress.state === 'listed' ? `${facts.progress.done} / ${facts.progress.total}` : progressLabel(facts.progress))),
           h('div', { className: 'aac-stat' }, h('small', null, '会话状态'), h('b', null, row.running ? '最近报告：运行中' : row.blank ? '等待输入' : '最近报告：空闲')),
-          h('div', { className: 'aac-stat' }, h('small', null, '独立验收'), h('b', null, reviewLabel(facts.review)))),
+          h('div', { className: 'aac-stat' }, h('small', null, 'Gate记录'), h('b', null, reviewLabel(facts.review)))),
         h('div', { className: 'aac-guide' },
           h('small', null, '教练建议的下一步'),
           h('p', { className: 'aac-guide-step' }, facts.next.text || '暂无'),
@@ -412,13 +692,14 @@ window.__ModuleLoader__.load({
               h('div', null, h('span', { className: 'aac-step-name' }, cleanStepText(item.content)), h('span', { className: 'aac-step-sub' }, item.status === 'in_progress' ? 'AI 报告：进行中' : item.status === 'completed' ? 'AI 报告：已完成，待独立验收' : 'AI 报告：待开始')),
               h('span', { className: 'aac-tag' + (item.status === 'in_progress' ? ' on' : '') }, item.status === 'in_progress' ? '进行中' : item.status === 'completed' ? '待验收' : '待开始'))))
             : h('div', { className: 'aac-empty' }, facts.progress.state === 'unloaded' ? '这个会话的进度数据尚未同步。' : '本轮 AI 还没有记录步骤。')),
-        h(ContractCard, { contract: facts.coach?.contract || null, review: facts.review }),
+        h(ContractCard, { contract: facts.coach?.contract || null, review: facts.review, stageState: facts.coach?.stageState }),
+        h(StageReportsCard, { reports: facts.coach?.stageReports }),
         h(RunHistoryCard, { runs: facts.coach?.runs, selected: run?.runId, onSelect: setSelectedRunId }),
         h(ArenaCard, { arena: run?.arena || facts.coach?.arena || null }),
         h(ArenaRunCard, { run }),
         h(DecisionsCard, { decisions: run?.decisions || facts.coach?.decisions, agents: run ? [] : facts.coach?.agents, metrics: run?.metrics || facts.coach?.metrics }),
-        h(JudgingCard, { arena: run?.arena || facts.coach?.arena || null, decisions: run?.decisions || facts.coach?.decisions, rankedCandidates }),
-        h('div', { className: 'aac-rule' }, '进度与阶段都是 AI 自报，不等于验收通过；契约里的每个 Gate 都需要真实证据。'),
+        h(JudgingCard, { key: `${row.id}:${run?.runId || 'none'}`, run, sessionId: row.id, coach: facts.coach, sessions: sessionsBridge, enabled: true }),
+        h('div', { className: 'aac-rule' }, '独立验收：未验证。进度与阶段都是 AI 自报；Gate记录只表示结构检查，不证明原始引用真实或审阅独立，仍需要真实证据与独立评审。'),
         h('div', { className: 'aac-foot' }, `Session ${row.id}`))
     }
 
@@ -475,22 +756,43 @@ window.__ModuleLoader__.load({
         h(Report, { row: current, onBack, onOpen }))
     }
 
+    // View selection is transient navigation state, not a task/binding database.
+    // Header navigation carries the exact user Session into the root-scoped panel,
+    // including when the panel is kept mounted. All report data remains Host-owned.
+    const reportSelection = (() => {
+      let selected = null
+      const listeners = new Set()
+      return {
+        getSnapshot: () => selected,
+        subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener) },
+        select: (id) => {
+          const next = coachSessionId(id)
+          if (selected === next) return
+          selected = next
+          listeners.forEach(listener => listener())
+        },
+      }
+    })()
+
     function App({ useSessions, useWorkspaces }) {
       const snapshot = typeof useSessions === 'function' ? useSessions((state) => state) : null
       const workspaces = typeof useWorkspaces === 'function' ? useWorkspaces((state) => state) : null
-      const [selectedId, setSelectedId] = useState(null)
+      const selectedId = typeof useSyncExternalStore === 'function'
+        ? useSyncExternalStore(reportSelection.subscribe, reportSelection.getSnapshot, reportSelection.getSnapshot)
+        : reportSelection.getSnapshot()
+      const setSelectedId = reportSelection.select
       const ids = Array.isArray(snapshot?.ids) ? snapshot.ids : []
       const archived = new Set(workspaces?.archivedSessionIds || [])
       const currentId = Object.values(snapshot?.byId || {}).find((row) => (row?.retainedBy?.mainView ?? 0) > 0)?.id
       const rows = workspaces?.phase === 'ready'
-        ? ids.map((id) => snapshot.byId?.[id]).filter((row) => row && row.origin !== 'subagent' && !archived.has(row.id) && (!row.blank || row.id === currentId))
+        ? ids.map((id) => snapshot.byId?.[id]).filter((row) => row && row.origin !== 'subagent' && !archived.has(row.id) && (!row.blank || row.id === currentId || row.id === selectedId))
         : []
       const ready = snapshot?.phase === 'ready' && workspaces?.phase === 'ready'
       const selected = selectedId ? rows.find((row) => row.id === selectedId) : null
-      return h('main', { className: 'aac-root' }, h('div', { className: 'aac-shell' },
+      return h('main', { className: 'aac-root', 'data-aac-revision': CLIENT_REVISION }, h('div', { className: 'aac-shell' },
         h('header', { className: 'aac-top' },
           h('div', null,
-            h('div', { className: 'aac-kicker' }, selected ? 'SESSION REPORT' : 'SESSION OVERVIEW'),
+            h('div', { className: 'aac-kicker' }, selected ? 'SESSION REPORT' : 'SESSION OVERVIEW', ` · ${CLIENT_REVISION}`),
             h('h1', { className: 'aac-title' }, selected ? '会话整体报告' : 'AI 教练 · 会话总览')),
           // No back control on the overview: a permanently disabled button is noise.
           selected ? h('div', { className: 'aac-acts' }, h('button', { className: 'aac-btn', type: 'button', onClick: () => setSelectedId(null) }, '← 返回大盘')) : null),
@@ -500,8 +802,12 @@ window.__ModuleLoader__.load({
     // Entry points: the left sidebar panel (main column) and the Session header
     // button. The header button switches the main column to this panel, which is
     // the one navigation the client service catalog actually exposes.
-    function CoachHeaderButton() {
-      return h('button', { className: 'aac-open', type: 'button', title: '在主区打开 AI 教练', onClick: () => { if (typeof selectPanel === 'function') selectPanel(PANEL_ID) } }, '✦ AI 教练')
+    function CoachHeaderButton({ sessionId }) {
+      return h('button', { className: 'aac-open', type: 'button', title: '在主区打开本会话 AI 教练', onClick: () => {
+        if (typeof selectPanel !== 'function' || !coachSessionId(sessionId)) return
+        reportSelection.select(sessionId)
+        selectPanel(PANEL_ID)
+      } }, '✦ AI 教练')
     }
 
     let selectPanel = null
@@ -525,12 +831,12 @@ window.__ModuleLoader__.load({
       if (!ctx?.slots?.inject || !ctx?.slots?.register) return
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, (props = {}) => h(App, { useSessions: props.useSessions, useWorkspaces: props.useWorkspaces })))
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: 'AI 教练' }, (owner = {}) => h('span', { className: 'aac-mark', 'aria-hidden': 'true' }, '✦')))
-      ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'ai-agent-coach-open', order: -5 }, (props = {}) => h(UserSessionOnly, { sessionId: props.sessionId || props.session?.sessionId, useSessions: props.useSessions }, h(CoachHeaderButton))))
+      ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'ai-agent-coach-open', order: -5 }, (props = {}) => h(UserSessionOnly, { sessionId: props.sessionId || props.session?.sessionId, useSessions: props.useSessions }, h(CoachHeaderButton, { sessionId: props.sessionId || props.session?.sessionId }))))
     }
     module.exports = { name, inject, apply }
     // Exposed for the render tests so the guidance rule and the two views are
     // checked directly, without needing a live React state machine.
-    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, LiveReport, observeProjectionSources, liveProjectionRow, RunHistoryCard, ArenaRunCard, selectArenaRun, JudgingCard, DecisionsCard }
+    if (typeof globalThis === 'object') globalThis.__DSH_COACH_TEST_HOOKS__ = { nextStepOf, sessionFacts, Overview, Report, LiveReport, observeProjectionSources, liveProjectionRow, RunHistoryCard, ArenaRunCard, selectArenaRun, JudgingCard, LegacyJudgingCard, verifyJudgmentReceipt, reconcileExpiredJudgment, sendHumanCommand, digestRequest, pendingMarker, readJudgmentJournal, writeJudgmentJournal, clearJudgmentJournal, DecisionsCard }
     return module.exports
   }
 })

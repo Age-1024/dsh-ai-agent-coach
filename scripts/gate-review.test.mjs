@@ -1,7 +1,9 @@
 // Offline regression fixtures, NOT product acceptance evidence.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, buildTaskContract, coachRecordOf, coachRecordLine, reviewTaskContract, applyCoachSessionEvent, coachTaskSchema, registerCoachProjection } from '../lib/index.js'
+import { apply, buildTaskContract, coachRecordOf, coachRecordLine, reviewTaskContract, applyCoachSessionEvent as rawApplyCoachSessionEvent, coachTaskSchema, registerCoachProjection } from '../lib/index.js'
+import { applyFixtureCoachSessionEvent, fixtureToolResultEvents, replayFixtureCoachEvents } from './coach-source-fixture.mjs'
+const applyCoachSessionEvent = applyFixtureCoachSessionEvent(rawApplyCoachSessionEvent)
 
 const contract = (acceptance = ['fixture criterion']) => buildTaskContract({ goal: 'Gate persistence fixture', category: 'feature', acceptance })
 const evidence = (c, status = 'pass') => c.gates.map(g => ({ gateId: g.id, status, note: 'Offline regression fixture', evidenceRef: 'fixture://evidence', source: 'fixture source', command: 'fixture command' }))
@@ -13,7 +15,10 @@ for (const meta of [true, false]) test(`Gate report persists through ${meta ? 'm
   const c = contract()
   const first = event(1, coachRecordOf(c), meta)
   const second = event(2, { kind: 'gate-review', report: reviewTaskContract(c, evidence(c)) }, meta)
-  const state = [first, second].reduce(applyCoachSessionEvent, null)
+  const events = [first, second].flatMap(result => fixtureToolResultEvents(result))
+  let projection
+  registerCoachProjection({ register(definition) { projection = definition; return () => {} } })
+  const state = events.reduce(projection.apply, projection.init())
   assert.equal(state.review.status, 'pass')
   assert.equal(state.review.contractHash, c.integrity.hash)
   assert.equal(state.review.results[0].evidenceRef, 'fixture://evidence')
@@ -21,7 +26,7 @@ for (const meta of [true, false]) test(`Gate report persists through ${meta ? 'm
   assert.equal(state.review.results[0].command, 'fixture command')
   assert.equal(state.diagnostics.channel, meta ? 'meta' : 'text')
   assert.ok(coachTaskSchema.safeParse(state).success)
-  assert.deepEqual([first, second].reduce(applyCoachSessionEvent, null), state)
+  assert.deepEqual(replayFixtureCoachEvents(registerCoachProjection, events), state)
 })
 
 test('real registered Gate tool emits schema-valid record and presentationMeta', async () => {
@@ -149,14 +154,14 @@ test('both registered tools feed one durable contract-bound report', async () =>
     const events = [
       { type: 'tool/result', seq: 1, data: { meta: contractTool.output.presentationMeta({}, contractValue) } },
       { type: 'tool/result', seq: 2, data: { meta: reviewTool.output.presentationMeta({}, reviewValue) } },
-    ]
-    const state = events.reduce(applyCoachSessionEvent, null)
+    ].flatMap((result, index) => fixtureToolResultEvents(result, index === 0 ? 'coach_task_contract' : 'coach_gate_review'))
+    const state = replayFixtureCoachEvents(registerCoachProjection, events)
     const restored = coachTaskSchema.parse(JSON.parse(JSON.stringify(state)))
     assert.equal(restored.review.status, 'pass')
     assert.equal(restored.contract.contractHash, contractValue.contract.integrity.hash)
     assert.equal(restored.review.contractHash, restored.contract.contractHash)
     assert.equal(restored.review.results.length, restored.contract.gates.length)
-    assert.deepEqual(events.reduce(applyCoachSessionEvent, null), state)
+    assert.deepEqual(replayFixtureCoachEvents(registerCoachProjection, events), state)
     const ordinary = applyCoachSessionEvent(restored, { type: 'tool/result', seq: 3, data: { message: { content: [{ type: 'text', text: 'ordinary traffic after restore' }] } } })
     assert.deepEqual(ordinary.review, restored.review)
   } finally { dispose() }

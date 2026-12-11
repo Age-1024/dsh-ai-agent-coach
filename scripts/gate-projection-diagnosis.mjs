@@ -1,6 +1,8 @@
 // Diagnostic only: synthetic evidence below is NOT product acceptance.
 import assert from 'node:assert/strict'
-import { buildTaskContract, reviewTaskContract, coachRecordOf, applyCoachSessionEvent } from '../lib/index.js'
+import { buildTaskContract, reviewTaskContract, coachRecordOf, applyCoachSessionEvent as rawApplyCoachSessionEvent } from '../lib/index.js'
+import { applyFixtureCoachSessionEvent } from './coach-source-fixture.mjs'
+const applyCoachSessionEvent = applyFixtureCoachSessionEvent(rawApplyCoachSessionEvent)
 
 const contract = buildTaskContract({ goal: 'Gate projection diagnosis', category: 'feature' })
 const evidence = contract.gates.map(gate => ({

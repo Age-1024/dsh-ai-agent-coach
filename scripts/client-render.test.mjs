@@ -11,6 +11,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { buildTaskContract, coachRecordOf, reviewTaskContract, runEvolutionArena, createArenaRun } from '../lib/index.js'
 
+import { stageStateOf, createStageReport } from '../lib/stage-records.js'
+
 const source = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8')
 const SESSION = 'session-aaaa-1111'
 const CHILD = 'session-child-2222'
@@ -127,10 +129,20 @@ test('overview lists one row per user session with that session own progress', (
   assert.match(summary('修复会话联动'), /进行中：实现/)
   assert.match(summary('无待办会话'), /本轮未列出待办/)
   assert.match(summary('未加载会话'), /待办未加载/)
-  for (const row of rowNodes) assert.match(textIn(row, 'aac-row-sum'), /独立验收：未提交/)
+  for (const row of rowNodes) assert.match(textIn(row, 'aac-row-sum'), /Gate记录：未提交/)
   // Archived, non-current blank and subagent sessions are not listed as tasks.
   const page = ownText(tree)
   assert.doesNotMatch(page, /已归档|子代理|旧空白会话/)
+})
+
+test('the rendered client exposes its linkage revision and exact row identities', () => {
+  const tree = load().renderSlot(MAIN)
+  assert.equal(tree.props['data-aac-revision'], 'native-human-r1')
+  assert.match(ownText(tree), /native-human-r1/)
+  for (const row of byClass(tree, 'aac-row')) {
+    assert.ok(rows[row.props['data-session-id']], 'each row must identify a real fixture session')
+    assert.notEqual(row.props['data-session-id'], CHILD)
+  }
 })
 
 test('the report shows that session goal, its steps and its next action', () => {
@@ -178,6 +190,24 @@ test('the report shows the contract and arena record once the Host has them', ()
   assert.match(page, /探索记录/, 'the required evidence per gate is shown')
   assert.match(page, /胜者「甲」/, 'the decided winner is shown')
   assert.match(page, /裁判/, 'the judge mode is shown so a local score cannot pass as a judged one')
+})
+
+test('the report displays stage evidence and actual source without claiming independent acceptance', () => {
+  const contract = buildTaskContract({ goal: 'Stage UI fixture', category: 'feature' })
+  const state = { contract: coachRecordOf(contract).contract, review: null, arena: null }
+  const checked = createStageReport(state, { contractHash: contract.integrity.hash, stageId: contract.stages[0].id, status: 'reported', note: 'Stage execution fixture', evidenceRef: 'fixture://stage-ui' }, SESSION)
+  state.stageReports = [{ ...checked.report, source: { toolName: 'coach_stage_report', callId: 'fixture-stage-call', callSeq: 3, resultSeq: 4 } }]
+  state.stageState = stageStateOf(state)
+  const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: state } }
+  const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+  assert.match(page, /阶段执行记录/)
+  assert.match(page, /feature-stage-1/)
+  assert.match(page, /已报告，待核验/)
+  assert.match(page, /fixture:\/\/stage-ui/)
+  assert.match(page, /fixture-stage-call/)
+  assert.match(page, /事件 #4/)
+  assert.match(page, /非独立验收/)
+  assert.doesNotMatch(page, /Gate记录状态：结构检查通过/)
 })
 
 test('without a coach record the report says so instead of inventing one', () => {
@@ -265,6 +295,48 @@ test('the header button switches the main column to this panel', () => {
   assert.deepEqual(selectedPanels, ['ai-agent-coach'], 'clicking must select the coach panel and nothing else')
 })
 
+test('opening coach from a session header shows exactly that session report', () => {
+  const app = load()
+  app.renderSlot(HEADER, { sessionId: SESSION })
+  const report = ownText(app.renderSlot(MAIN))
+  assert.match(report, /会话整体报告/)
+  assert.match(report, new RegExp(`Session ${SESSION}`))
+  assert.match(report, /修复会话联动/)
+  assert.doesNotMatch(report, /Session session-none-6666/)
+})
+
+test('switching root sessions updates the coach target without leaking progress', () => {
+  const app = load()
+  app.renderSlot(HEADER, { sessionId: SESSION })
+  assert.match(ownText(app.renderSlot(MAIN)), /调查/)
+  app.renderSlot(HEADER, { sessionId: 'session-none-6666' })
+  const report = ownText(app.renderSlot(MAIN))
+  assert.match(report, /Session session-none-6666/)
+  assert.doesNotMatch(report, /Session session-aaaa-1111|AI 报告：进行中/)
+  assert.match(report, /本轮 AI 还没有记录步骤/)
+})
+
+test('a newly selected blank session remains visible after mainView is released', () => {
+  const app = load()
+  // The list row deliberately has no retainedBy.mainView entry: changing panels
+  // can release the Conversation's owner before the Coach renders.
+  app.renderSlot(HEADER, { sessionId: 'session-blank-4444' })
+  const report = ownText(app.renderSlot(MAIN))
+  assert.match(report, /会话整体报告/)
+  assert.match(report, /Session session-blank-4444/)
+  assert.match(report, /待办尚未同步/)
+  assert.doesNotMatch(report, /Session session-blankcurrent-7777/)
+})
+
+test('unknown and child session headers cannot redirect the coach report', () => {
+  const app = load()
+  app.renderSlot(HEADER, { sessionId: SESSION })
+  app.renderSlot(HEADER, { sessionId: CHILD })
+  app.renderSlot(HEADER, { sessionId: 'session-unknown-9999' })
+  assert.match(ownText(app.renderSlot(MAIN)), new RegExp(`Session ${SESSION}`))
+  assert.deepEqual(app.selectedPanels, ['ai-agent-coach'])
+})
+
 test('the header button is absent inside subagent sessions and unknown ids', () => {
   const { renderSlot } = load()
   assert.equal(renderSlot(HEADER, { sessionId: CHILD }), null)
@@ -315,7 +387,7 @@ test('the judging card lists the candidates of this run and offers pick/retire',
     { at: 1, kind: 'judge', agent: '乙', reason: '排名靠后淘汰', thinking: 'safety=0', score: 0, tokens: null },
     { at: 1, kind: 'spawn', agent: 'g2-mutant-1', reason: '基于 a 生成变异', thinking: null, score: null, tokens: null },
   ]
-  const view = expand(hooks().JudgingCard({ arena: { status: 'decided' }, decisions: decisions.map((item) => ({ ...item, run: 1 })) }))
+  const view = expand(hooks().LegacyJudgingCard({ arena: { status: 'decided' }, decisions: decisions.map((item) => ({ ...item, run: 1 })) }))
   const page = ownText(view)
   assert.match(page, /人工评判/)
   assert.match(page, /甲/)
@@ -329,17 +401,37 @@ test('the judging card lists the candidates of this run and offers pick/retire',
 })
 
 test('the judging card says so when no candidate exists yet', () => {
-  const page = ownText(expand(hooks().JudgingCard({ arena: null, decisions: [] })))
+  const page = ownText(expand(hooks().LegacyJudgingCard({ arena: null, decisions: [] })))
   assert.match(page, /没有候选可评判/)
   assert.match(page, /先跑一次竞技/)
 })
 
 test('a run without an adoptable winner is flagged in the judging card', () => {
   const decisions = [{ at: 1, kind: 'judge', agent: '甲', reason: '保留', thinking: null, score: 90, tokens: null, run: 1 }]
-  const page = ownText(expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions })))
+  const page = ownText(expand(hooks().LegacyJudgingCard({ arena: { status: 'degraded' }, decisions })))
   assert.match(page, /没有产生可采用胜者/)
   assert.match(page, /仍要通过独立 Gate/)
 })
+test('the real judging card treats missing complete run as read-only', () => {
+  const page = ownText(expand(hooks().JudgingCard({ run: null, sessionId: SESSION, coach: null, sessions: null })))
+  assert.match(page, /缺少完整场次，仅读/)
+  assert.match(page, /历史记录只读/)
+  assert.doesNotMatch(page, /已保存人工评判/)
+})
+
+test('the real judging card only offers the chosen run candidate versions and remains locked', () => {
+  const run = { runId: 'run-b', integrity: { hash: 'a'.repeat(64) }, contractHash: 'b'.repeat(64), history: [{ candidates: [
+    { id: 'b-one', agent: '同名', versionHash: 'c'.repeat(64) }, { id: 'b-two', agent: '同名', versionHash: 'd'.repeat(64) },
+  ] }] }
+  const view = expand(hooks().JudgingCard({ run, sessionId: SESSION, coach: { humanJudgments: [] }, sessions: {} }))
+  const options = nodes(view).filter(node => node.type === 'option').map(node => ({ value: node.props.value, text: ownText(node) }))
+  assert.ok(options.some(item => item.value === JSON.stringify(['b-one', 'c'.repeat(64)])))
+  assert.ok(options.some(item => item.value === JSON.stringify(['b-two', 'd'.repeat(64)])))
+  assert.ok(!options.some(item => /旧场次/.test(item.text)))
+  const button = nodes(view).find(node => node.type === 'button' && /评判入口暂不可用/.test(ownText(node)))
+  assert.equal(button.props.disabled, true)
+})
+
 test('the report states what it actually read from the projection', () => {
   const withRecord = {
     ...rows[SESSION],
@@ -391,7 +483,7 @@ test('candidates from different arena runs are never ranked together', () => {
     { at: 1, kind: 'judge', agent: '甲', reason: '新的一轮', thinking: null, score: 39, tokens: null, run: 222 },
     { at: 1, kind: 'judge', agent: '乙', reason: '新的一轮', thinking: null, score: 19, tokens: null, run: 222 },
   ]
-  const view = expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions }))
+  const view = expand(hooks().LegacyJudgingCard({ arena: { status: 'degraded' }, decisions }))
   const page = ownText(view)
   assert.match(page, /甲/)
   assert.match(page, /乙/)
@@ -420,13 +512,13 @@ test('unscoped historical candidates cannot enter a scoped selection', () => {
     { kind: 'judge', agent: '旧数据', score: 100 },
     { kind: 'judge', agent: '当前候选', score: 50, run: 2 },
   ]
-  const page = ownText(expand(hooks().JudgingCard({ arena: { status: 'decided' }, decisions })))
+  const page = ownText(expand(hooks().LegacyJudgingCard({ arena: { status: 'decided' }, decisions })))
   assert.match(page, /当前候选/)
   assert.doesNotMatch(page, /旧数据/)
 })
 
 test('only historical candidates are retained as history, never ranked for selection', () => {
-  const view = expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions: [
+  const view = expand(hooks().LegacyJudgingCard({ arena: { status: 'degraded' }, decisions: [
     { kind: 'judge', agent: '旧数据', score: 100 },
   ] }))
   assert.match(ownText(view), /旧记录没有运行标识/)
@@ -434,7 +526,7 @@ test('only historical candidates are retained as history, never ranked for selec
 })
 
 test('a reference-only latest run must not fall back to an earlier judged run', () => {
-  const view = expand(hooks().JudgingCard({ arena: { status: 'degraded' }, decisions: [
+  const view = expand(hooks().LegacyJudgingCard({ arena: { status: 'degraded' }, decisions: [
     { kind: 'judge', agent: '旧胜者', score: 100, run: 1 },
     { kind: 'reference', agent: '本地参考', score: 39, run: 2 },
   ] }))
@@ -462,31 +554,42 @@ function gateReviewRow(status = 'pass') {
   return { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { contract: coachRecordOf(c).contract, review: report, reviewIssue: null } } }
 }
 
-for (const [status, label] of [['pass', '通过'], ['fail', '失败'], ['blocked', '阻塞'], ['invalid', '无效']]) {
+for (const [status, label] of [['pass', '结构检查通过'], ['fail', '结构检查失败'], ['blocked', '阻塞'], ['invalid', '无效']]) {
   test(`report and overview show actual Gate status ${status}`, () => {
     const row = gateReviewRow(status)
     const view = expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} }))
-    assert.equal(ownText(byClass(view, 'aac-stat')[2]), `独立验收 ${label}`)
+    assert.equal(ownText(byClass(view, 'aac-stat')[2]), `Gate记录 ${label}`)
     const page = ownText(view)
-    assert.match(page, new RegExp(`Gate 验收：${label}`))
+    assert.match(page, new RegExp(`Gate记录状态：${label}`))
     assert.match(page, /证据：fixture proof/)
     assert.match(page, /证据引用：fixture:\/\/gate/)
     assert.match(page, /来源：fixture source/)
     assert.match(page, /命令：fixture command/)
     const overview = ownText(expand(hooks().Overview({ rows: [row], ready: true, onOpen: () => {} })))
-    assert.match(overview, new RegExp(`独立验收：${label}`))
+    assert.match(overview, new RegExp(`Gate记录：${label}`))
   })
 }
+
+test('caller-declared Gate references cannot become independent acceptance in either view', () => {
+  const row = gateReviewRow('pass')
+  const report = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
+  const overview = ownText(expand(hooks().Overview({ rows: [row], ready: true, onOpen: () => {} })))
+  for (const page of [report, overview]) {
+    assert.match(page, /结构检查通过/)
+    assert.match(page, /独立验收：未验证/)
+    assert.doesNotMatch(page, /独立验收[:： ]+(?:通过|已通过)/)
+  }
+})
 
 test('no report means unsubmitted, while missing evidence means failure', () => {
   const row = gateReviewRow()
   row.projectionValues.coachTask.review = null
   const unsubmitted = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
-  assert.match(unsubmitted, /Gate 验收：未提交/)
+  assert.match(unsubmitted, /Gate记录状态：未提交/)
   const c = buildTaskContract({ goal: 'Gate UI missing evidence', category: 'feature' })
   row.projectionValues.coachTask = { contract: coachRecordOf(c).contract, review: reviewTaskContract(c, []) }
   const failed = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
-  assert.match(failed, /Gate 验收：失败/)
+  assert.match(failed, /Gate记录状态：结构检查失败/)
   assert.match(failed, /证据：未提交与该 Gate 对应的证据/)
 })
 
@@ -495,10 +598,10 @@ test('client rejects mismatching ID or full contract hash instead of showing pas
     const row = gateReviewRow()
     row.projectionValues.coachTask.review[field] = 'mismatch'
     const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
-    assert.match(page, /Gate 验收：无效/)
+    assert.match(page, /Gate记录状态：无效/)
     assert.match(page, /报告与当前契约 ID 或完整性哈希不匹配/)
     assert.doesNotMatch(page, /fixture proof/)
-    assert.doesNotMatch(page, /Gate 验收：通过/)
+    assert.doesNotMatch(page, /Gate记录状态：结构检查通过/)
   }
 })
 
@@ -507,7 +610,7 @@ test('projection rejection is visible as invalid with its error', () => {
   row.projectionValues.coachTask.review = null
   row.projectionValues.coachTask.reviewIssue = 'Gate 报告与当前完整契约哈希不匹配'
   const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
-  assert.match(page, /Gate 验收：无效/)
+  assert.match(page, /Gate记录状态：无效/)
   assert.match(page, /错误：Gate 报告与当前完整契约哈希不匹配/)
 })
 
@@ -518,9 +621,9 @@ test('mixed Gate results show their own status, not the overall status', () => {
   const report = reviewTaskContract(c, inputs)
   const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { contract: coachRecordOf(c).contract, review: report } } }
   const view = expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} }))
-  assert.equal(ownText(byClass(view, 'aac-stat')[2]), '独立验收 阻塞')
+  assert.equal(ownText(byClass(view, 'aac-stat')[2]), 'Gate记录 阻塞')
   const gateRows = byClass(view, 'aac-step').filter(node => /context-understood|scope-controlled|behavior-correct|regression-covered/.test(textIn(node, 'aac-step-name')))
-  assert.deepEqual(gateRows.map(node => textIn(node, 'aac-tag')), ['通过', '失败', '阻塞', '通过'])
+  assert.deepEqual(gateRows.map(node => textIn(node, 'aac-tag')), ['结构检查通过', '结构检查失败', '阻塞', '结构检查通过'])
 })
 
 test('claim-only evidence displays failure without fake proof links', () => {
@@ -528,7 +631,7 @@ test('claim-only evidence displays failure without fake proof links', () => {
   const report = reviewTaskContract(c, c.gates.map(gate => ({ gateId: gate.id, status: 'pass', note: 'Only a claim' })))
   const row = { ...rows[SESSION], projectionValues: { ...rows[SESSION].projectionValues, coachTask: { contract: coachRecordOf(c).contract, review: report } } }
   const page = ownText(expand(hooks().Report({ row, onBack: () => {}, onOpen: () => {} })))
-  assert.match(page, /Gate 验收：失败/)
+  assert.match(page, /Gate记录状态：结构检查失败/)
   assert.match(page, /证据：Only a claim/)
   assert.doesNotMatch(page, /证据引用：/)
 })
@@ -562,6 +665,29 @@ function hookRuntime() {
   return { react, render(fn) { cursor = 0; pending = []; dirty = false; const output = fn(); for (const effect of pending) effect(); return output }, dirty: () => dirty,
     dispose() { for (const slot of slots) { slot?.cleanup?.(); slot?.unsubscribe?.() } } }
 }
+test('a kept-mounted coach panel receives header navigation and can return to overview', () => {
+  const runtime = hookRuntime()
+  const app = load({ react: runtime.react })
+  const element = app.slots.get(MAIN)({
+    useSessions: selector => selector({ ids: Object.keys(rows), byId: rows, phase: 'ready' }),
+    useWorkspaces: selector => selector({ phase: 'ready', archivedSessionIds: ['session-archived-3333'] }),
+  })
+  const render = () => runtime.render(() => element.type(element.props))
+  assert.match(ownText(render()), /AI 教练 · 会话总览/)
+  app.renderSlot(HEADER, { sessionId: SESSION })
+  assert.equal(runtime.dirty(), true, 'header selection must notify an already mounted panel')
+  const report = render()
+  assert.match(ownText(report), /会话整体报告/)
+  assert.equal(nodes(report).find(node => node.type === hooks().LiveReport).props.row.id, SESSION)
+  const handlers = []
+  // Expand only the already-rendered header/back control; its real click resets selection.
+  expand(nodes(report).find(node => node.type === 'header'), handlers)
+  handlers.find(handler => handler.key === 'onClick').value()
+  assert.equal(runtime.dirty(), true)
+  assert.match(ownText(render()), /AI 教练 · 会话总览/)
+  runtime.dispose()
+})
+
 function liveFace(initial) {
   let value = initial
   const listeners = new Set()
@@ -587,7 +713,7 @@ function liveFace(initial) {
   render()
   await new Promise(resolve => setImmediate(resolve))
   let view = render()
-  assert.match(ownText(expand(view)), /Gate 验收：失败/)
+  assert.match(ownText(expand(view)), /Gate记录状态：结构检查失败/)
   const c = buildTaskContract({ goal: 'Gate UI regression fixture', category: 'feature' })
   const report = reviewTaskContract(c, c.gates.map(gate => ({ gateId: gate.id, status: 'pass', note: 'Live updated proof', evidenceRef: 'fixture://live' })))
   faces.coachTask.set({ ...row.projectionValues.coachTask, review: report, updatedSeq: 7441 })
@@ -595,7 +721,7 @@ function liveFace(initial) {
   assert.equal(runtime.dirty(), true, 'the live update notified the mounted hook')
   view = render()
   const page = ownText(expand(view))
-  assert.match(page, /Gate 验收：通过 · 4\/4 通过/)
+  assert.match(page, /Gate记录状态：结构检查通过 · 4\/4 通过/)
   assert.match(page, /Live updated proof/)
   assert.match(page, /记录事件 #7441/)
   assert.match(page, /Live Gate goal/)
@@ -616,9 +742,9 @@ function liveFace(initial) {
   const render = () => runtime.render(() => hooks().LiveReport({ row, onBack: () => {}, onOpen: () => {} }))
   render(); await new Promise(resolve => setImmediate(resolve))
   const page = ownText(expand(render()))
-  assert.match(page, /独立验收 未提交/)
+  assert.match(page, /Gate记录 未提交/)
   assert.match(page, /本轮未列出待办/)
-  assert.doesNotMatch(page, /Gate 验收：通过/)
+  assert.doesNotMatch(page, /Gate记录状态：结构检查通过/)
   runtime.dispose()
 })
 
