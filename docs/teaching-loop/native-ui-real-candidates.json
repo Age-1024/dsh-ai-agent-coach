@@ -1,0 +1,18 @@
+{
+  "goal": "补齐 AI 教练的原生人工选拔与会话教学闭环",
+  "purpose": "真实候选来源与人工评判界面核验，仅方案文本，不执行",
+  "candidates": [
+    {
+      "id": "native-plan-a",
+      "agent": "独立候选A（midea-gpt/gpt-6.1-sol）",
+      "source": { "kind": "subagent-final", "agentId": "23be0931-03f3-41e6-85e4-0cefbca17a92", "provider": "midea-gpt", "model": "gpt-6.1-sol" },
+      "output": "方案A：以“选择—提交—确认—教学待办”构成最小闭环。\n\n①主会话固定关联一个任务。表单展示候选摘要，提交与落库均精确核对runId/runHash/candidateId/versionHash/contractHash；场次或版本变化即使旧表单失效。\n②仅用户显式点击提交后生成requestId，通过该会话Session.command('/coach-judge '+JSON)发送原生命令，不发聊天、不覆盖草稿。matched只显示“已接纳”；持久coachTask receipt与唯一humanJudgment在请求、会话及候选绑定上完全一致，才显示“已保存”。\n③超时标记“结果未知”，仅查回执，不自动重试。sessionStorage仅存requestId、会话、场次、输入摘要且摘要不含理由。重开页恢复查询；保存后在原任务展示选择记录、教学反馈与下一步待办。\n\n失败判据：绑定不符；提交前会话切换；回执缺失或判断不唯一；超时后再次发送。前三项禁止显示保存，末项视为协议违规。\n\n证据要求：留存脱敏命令轨迹、持久回执及唯一性查询；测试正常保存、重复requestId、迟到回执、刷新恢复与版本切换，验证聊天和草稿不变、浏览器存储无理由。\n\n边界：原生命令接口、原子持久化与教学反馈来源尚未独立核验。人工选择及Gate结构检查均不构成执行授权或独立验收；本方案不声明实现或通过。"
+    },
+    {
+      "id": "native-plan-b",
+      "agent": "独立候选B（midea-gpt/gpt-6.1-sol）",
+      "source": { "kind": "subagent-final", "agentId": "f073538a-7fbf-4060-b715-e3da71dbba66", "provider": "midea-gpt", "model": "gpt-6.1-sol" },
+      "output": "候选B｜恢复与可追溯证据优先\n\n**步骤：**一主会话绑定一任务；固定runId/runHash/candidateId/versionHash/contractHash，服务端逐项复核。以requestId幂等写入判断和receipt，保留可追溯关联。\n\n**正常路径：**用户核对候选、填写理由并显式点击表单，由该会话Session.command('/coach-judge '+JSON)发送，不发聊天、不覆盖草稿。matched仅显示“已接纳”；读取持久coachTask，确认receipt与唯一humanJudgment的请求及全部绑定一致，才显示“已保存”。教学阶段沿同一任务记录报告、证据、阻塞和下一步。\n\n**恢复：**sessionStorage仅存requestId、会话、场次、输入摘要，不存理由。超时显示“结果未知”，不自动重试；刷新后按原请求只读对账，不重放命令。\n\n**失败判据：**①绑定或版本不符即拒绝；②receipt缺失、冲突或判断不唯一不得报保存；③超时、断网不得当作失败后重试；④跨会话及重复点击不得新增判断。\n\n**测试证据：**提供脱敏载荷、持久读回、状态轨迹、刷新恢复及双击并发记录，证明单次判断且聊天与草稿不变；理由不得进入浏览器存储。\n\n**边界：**原生命令接口、事务与并发恢复尚未独立核验；人工选择及Gate结构检查不构成执行授权或独立验收。"
+    }
+  ]
+}

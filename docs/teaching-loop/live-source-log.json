@@ -1,0 +1,125 @@
+{
+  "sessionId": "session-0bedb01d-ab1d-420e-9ca1-9f6959a5eb3d",
+  "status": "coach-identities-observed",
+  "compressedBytes": 3952611,
+  "decodedBytes": 13483352,
+  "frameCount": 1058,
+  "headerMatches": true,
+  "rowCount": 1969,
+  "firstRowKeys": [
+    "type",
+    "version",
+    "id",
+    "createdAt",
+    "cwd",
+    "isSeeded",
+    "delegationDepth",
+    "agentPreset"
+  ],
+  "results": 388,
+  "ptc": 0,
+  "duplicateWriterCallIds": 0,
+  "coachResultCount": 10,
+  "samples": [
+    {
+      "seq": 45,
+      "toolName": "coach_autonomous_orchestrate",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 47,
+      "toolName": "coach_evolution_arena",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 49,
+      "toolName": "coach_gate_review",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 83,
+      "toolName": "coach_task_contract",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 85,
+      "toolName": "coach_prompt_pack",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 90,
+      "toolName": "coach_evolution_arena",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 110,
+      "toolName": "coach_evolution_arena",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 115,
+      "toolName": "coach_gate_review",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 752,
+      "toolName": "coach_session_task",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    },
+    {
+      "seq": 1311,
+      "toolName": "coach_session_task",
+      "role": "tool",
+      "hasToolCallId": true,
+      "sourceKind": "tool",
+      "IDsMatch": true,
+      "recordKind": null,
+      "readonly": false
+    }
+  ]
+}

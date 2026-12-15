@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:19387",
+  "at": "2026-12-09T07:25:59.919Z",
+  "actions": [],
+  "errors": [
+    "Error: The existing desktop GUI requires an authenticated session; the supplied runtime URL does not authenticate a standalone test browser\n    at file:///E:/Agent/ai-agent-coach/scripts/runtime-linkage-check.mjs:27:11\n    at runNextTicks (node:internal/process/task_queues:65:5)\n    at process.processImmediate (node:internal/timers:541:9)"
+  ],
+  "clientHash": "682e6da9472bb014e2a4e5dde2261d39005a94af65f32f33b7a4c4f1e8d454c6",
+  "httpStatus": 401,
+  "status": "blocked-authentication",
+  "failurePage": {
+    "url": "http://127.0.0.1:19387",
+    "title": "",
+    "text": "dsh web authentication required; reopen the URL printed by dsh web.\n",
+    "buttons": []
+  }
+}

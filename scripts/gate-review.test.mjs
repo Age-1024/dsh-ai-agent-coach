@@ -2,10 +2,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { apply, buildTaskContract, coachRecordOf, coachRecordLine, reviewTaskContract, applyCoachSessionEvent as rawApplyCoachSessionEvent, coachTaskSchema, registerCoachProjection } from '../lib/index.js'
+import { contractHash, integrityDiagnostic, stableJson } from '../lib/contract-integrity.js'
 import { applyFixtureCoachSessionEvent, fixtureToolResultEvents, replayFixtureCoachEvents } from './coach-source-fixture.mjs'
 const applyCoachSessionEvent = applyFixtureCoachSessionEvent(rawApplyCoachSessionEvent)
 
 const contract = (acceptance = ['fixture criterion']) => buildTaskContract({ goal: 'Gate persistence fixture', category: 'feature', acceptance })
+
+test('public contract-integrity protocol matches generated contracts', () => {
+  const c = contract()
+  assert.equal(contractHash(c), c.integrity.hash)
+  assert.equal(integrityDiagnostic(c).ok, true)
+  assert.equal(typeof stableJson({ b: 1, a: 2 }), 'string')
+  const tampered = structuredClone(c)
+  tampered.acceptance = ['tampered']
+  assert.equal(integrityDiagnostic(tampered).ok, false)
+})
 const evidence = (c, status = 'pass') => c.gates.map(g => ({ gateId: g.id, status, note: 'Offline regression fixture', evidenceRef: 'fixture://evidence', source: 'fixture source', command: 'fixture command' }))
 const event = (seq, record, meta = true) => ({ type: 'tool/result', seq, data: meta ? { meta: { coachRecord: record }, message: { content: [{ type: 'text', text: 'truncated text' }] } } : { message: { content: [{ type: 'text', text: coachRecordLine(record) }] } } })
 const init = c => applyCoachSessionEvent(null, event(1, coachRecordOf(c)))
@@ -159,12 +170,39 @@ test('both registered tools feed one durable contract-bound report', async () =>
     const restored = coachTaskSchema.parse(JSON.parse(JSON.stringify(state)))
     assert.equal(restored.review.status, 'pass')
     assert.equal(restored.contract.contractHash, contractValue.contract.integrity.hash)
+    assert.deepEqual(restored.contract.integrity, contractValue.contract.integrity)
     assert.equal(restored.review.contractHash, restored.contract.contractHash)
     assert.equal(restored.review.results.length, restored.contract.gates.length)
     assert.deepEqual(replayFixtureCoachEvents(registerCoachProjection, events), state)
     const ordinary = applyCoachSessionEvent(restored, { type: 'tool/result', seq: 3, data: { message: { content: [{ type: 'text', text: 'ordinary traffic after restore' }] } } })
     assert.deepEqual(ordinary.review, restored.review)
   } finally { dispose() }
+})
+
+test('full contract survives tool output and replay with identical integrity', async () => {
+  const tools = new Map()
+  const dispose = apply({ tools: { register(tool) { tools.set(tool.name, tool); return () => {} } } })
+  try {
+    const value = await tools.get('coach_task_contract').execute({ goal: 'Full contract replay fixture', category: 'feature', acceptance: ['replay exact hash'] })
+    const roundTrip = JSON.parse(JSON.stringify(value.contract))
+    const review = tools.get('coach_gate_review').execute({ contract: roundTrip, evidence: evidence(roundTrip) })
+    assert.equal((await review).report.status, 'pass')
+    assert.equal(roundTrip.integrity.hash, value.contract.integrity.hash)
+    assert.equal(value.coachRecord.contract.contractHash, value.contract.integrity.hash)
+    assert.deepEqual(value.coachRecord.contract.integrity, value.contract.integrity)
+  } finally { dispose() }
+})
+
+test('projected contract integrity is retained for independent replay', () => {
+  const c = contract()
+  const record = coachRecordOf(c)
+  assert.deepEqual(record.contract.integrity, c.integrity)
+  const projected = record.contract
+  const changed = structuredClone(projected)
+  changed.acceptance = [...changed.acceptance, 'tampered']
+  assert.equal(changed.integrity.hash, c.integrity.hash)
+  assert.notDeepEqual(changed.acceptance, projected.acceptance)
+  assert.equal(c.integrity.algorithm, 'sha256')
 })
 
 test('a claimed pass with only a note is a durable failure, not accepted evidence', () => {

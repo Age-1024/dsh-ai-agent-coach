@@ -1,0 +1,104 @@
+{
+  "sessionId": "session-0bedb01d-ab1d-420e-9ca1-9f6959a5eb3d",
+  "status": "stored-native-record-observed",
+  "anchor": {
+    "seq": 4275,
+    "runId": "native-ui-real-candidates-v1",
+    "runHash": "d2dc7a2655301b2724b381dc538f436dee96650a10a617b8dd674c9610c3c420"
+  },
+  "records": [
+    {
+      "id": "human-32f9cdedf3b015399b9afc22b58e8d505371f229296c81ea3e3e16f68bc61690",
+      "requestId": "0e767fdc-0ec5-4f98-8c44-4c7f882409aa",
+      "actor": "human-command",
+      "runId": "native-ui-real-candidates-v1",
+      "runHash": "d2dc7a2655301b2724b381dc538f436dee96650a10a617b8dd674c9610c3c420",
+      "candidateId": "native-plan-a",
+      "candidateHash": "8aa1ad16902a2ee0dc3f1578438fb1c1a4979a77ce7c050be5c56606cfa2cfb3",
+      "contractHash": "3a380146a551d1935f93b52ca879faa8b077978b87f20c611764a290762d0010",
+      "sourceCommandId": "cmd-c1fd80b0-1",
+      "action": "pick",
+      "executionAuthorized": false
+    },
+    {
+      "id": "human-24202726cc6cb0541ce4c9b4c9da64621fe5f3a69e471f76dd32a7166bbbca4d",
+      "requestId": "5020985a-11d6-4f0a-825d-702668ed17b2",
+      "actor": "human-command",
+      "runId": "native-ui-real-candidates-v1",
+      "runHash": "d2dc7a2655301b2724b381dc538f436dee96650a10a617b8dd674c9610c3c420",
+      "candidateId": "native-plan-b",
+      "candidateHash": "bfdcaef0761b79b54bb86876c08d6ce4c48f2df14c698ef6b5419fd9739c7b63",
+      "contractHash": "3a380146a551d1935f93b52ca879faa8b077978b87f20c611764a290762d0010",
+      "sourceCommandId": "cmd-c1fd80b0-2",
+      "action": "pick",
+      "executionAuthorized": false
+    },
+    {
+      "id": "human-ee5bf20f33821f710b7cb4448a225357c7ba25a5e49c339ec0bb50969362878a",
+      "requestId": "42f8cdbe-9770-45b1-a0e5-ff73039b8561",
+      "actor": "human-command",
+      "runId": "native-ui-real-candidates-v1",
+      "runHash": "d2dc7a2655301b2724b381dc538f436dee96650a10a617b8dd674c9610c3c420",
+      "candidateId": "native-plan-b",
+      "candidateHash": "bfdcaef0761b79b54bb86876c08d6ce4c48f2df14c698ef6b5419fd9739c7b63",
+      "contractHash": "3a380146a551d1935f93b52ca879faa8b077978b87f20c611764a290762d0010",
+      "sourceCommandId": "cmd-c1fd80b0-3",
+      "action": "pick",
+      "executionAuthorized": false
+    }
+  ],
+  "receipts": [
+    {
+      "commandId": "cmd-c1fd80b0-1",
+      "requestId": "0e767fdc-0ec5-4f98-8c44-4c7f882409aa",
+      "status": "saved",
+      "code": null,
+      "duplicate": false,
+      "recordId": "human-32f9cdedf3b015399b9afc22b58e8d505371f229296c81ea3e3e16f68bc61690"
+    },
+    {
+      "commandId": "cmd-c1fd80b0-2",
+      "requestId": "5020985a-11d6-4f0a-825d-702668ed17b2",
+      "status": "saved",
+      "code": null,
+      "duplicate": false,
+      "recordId": "human-24202726cc6cb0541ce4c9b4c9da64621fe5f3a69e471f76dd32a7166bbbca4d"
+    },
+    {
+      "commandId": "cmd-c1fd80b0-3",
+      "requestId": "42f8cdbe-9770-45b1-a0e5-ff73039b8561",
+      "status": "saved",
+      "code": null,
+      "duplicate": false,
+      "recordId": "human-ee5bf20f33821f710b7cb4448a225357c7ba25a5e49c339ec0bb50969362878a"
+    }
+  ],
+  "expectedReferenceFromFreshCode": {
+    "runId": "native-ui-real-candidates-v1",
+    "runHash": "d2dc7a2655301b2724b381dc538f436dee96650a10a617b8dd674c9610c3c420",
+    "contractHash": "3a380146a551d1935f93b52ca879faa8b077978b87f20c611764a290762d0010",
+    "candidateId": "native-plan-b",
+    "candidateHash": "bfdcaef0761b79b54bb86876c08d6ce4c48f2df14c698ef6b5419fd9739c7b63",
+    "humanJudgmentId": "human-ee5bf20f33821f710b7cb4448a225357c7ba25a5e49c339ec0bb50969362878a",
+    "sourceCommandId": "cmd-c1fd80b0-3",
+    "kind": "human-direction-reference",
+    "executionAuthorized": false
+  },
+  "snapshotVersionCheck": [
+    {
+      "id": "native-plan-a",
+      "stored": "8aa1ad16902a2ee0dc3f1578438fb1c1a4979a77ce7c050be5c56606cfa2cfb3",
+      "recomputed": "8aa1ad16902a2ee0dc3f1578438fb1c1a4979a77ce7c050be5c56606cfa2cfb3",
+      "match": true
+    },
+    {
+      "id": "native-plan-b",
+      "stored": "bfdcaef0761b79b54bb86876c08d6ce4c48f2df14c698ef6b5419fd9739c7b63",
+      "recomputed": "bfdcaef0761b79b54bb86876c08d6ce4c48f2df14c698ef6b5419fd9739c7b63",
+      "match": true
+    }
+  ],
+  "referenceMatchesPersistedSnapshot": true,
+  "diskHostCodeStamp": "1cbff557",
+  "note": "Fresh Node module replay of committed native events; expected reference is not evidence the live Host loaded that module. No command execution or live-projection API call."
+}

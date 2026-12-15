@@ -109,6 +109,10 @@ Pass the resulting `contract` to the learner agent. At the end, review it with e
 
 A pass requires a valid exact Gate ID plus a non-empty `note` and at least one `evidenceRef`, `source`, or `command`. Missing or unknown status is invalid; conflicting duplicate evidence makes the review invalid. The reviewer does not treat a self-reported “done” as evidence.
 
+#### Contract integrity interoperability
+
+Every generated contract carries a top-level `integrity` object. Independent reviewers must use the published [`lib/contract-integrity.js`](lib/contract-integrity.js) protocol (`stable-json-v1`): remove only the top-level `integrity`, sort object keys recursively, preserve array order, encode primitives with `JSON.stringify`, then SHA-256 the UTF-8 canonical string and emit lowercase hex. Run `node scripts/contract-integrity-cli.mjs contract.json` to diagnose `expected` versus `actual` hashes. A reviewer must reject mismatches; it must not silently strip fields or accept a summary projection as a full contract.
+
 ### Multi-agent evolution arena
 
 Give independent candidate agents the same goal, then let a stronger judge compare their outputs. The arena ranks candidates on correctness, completeness, evidence, safety, and clarity. Low-ranked candidates are removed from that arena only; survivors can be mutated to explore counterexamples, minimal changes, stronger evidence, architectural alternatives, or adversarial review. Rankings, elimination reasons, and mutation history are retained. If no judge model route is available, the plugin uses deterministic local scoring and labels the result as degraded.

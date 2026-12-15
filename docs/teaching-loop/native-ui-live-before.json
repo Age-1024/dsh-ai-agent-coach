@@ -1,0 +1,12 @@
+{
+  "sessionId": "session-0bedb01d-ab1d-420e-9ca1-9f6959a5eb3d",
+  "status": "awaiting-real-user-command",
+  "anchor": {
+    "seq": 4275,
+    "runId": "native-ui-real-candidates-v1",
+    "runHash": "d2dc7a2655301b2724b381dc538f436dee96650a10a617b8dd674c9610c3c420"
+  },
+  "records": [],
+  "receipts": [],
+  "note": "Current reducer replay of committed native events anchored to the real run; no command execution or live-projection API call."
+}
