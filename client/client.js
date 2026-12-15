@@ -217,6 +217,24 @@ window.__ModuleLoader__.load({
           h('span', { className: 'aac-tag' }, '执行者报告')))))
     }
 
+    function ArenaControlCard({ arena, run }) {
+      const [policy, setPolicy] = useState('human')
+      const [candidateCount, setCandidateCount] = useState('3')
+      const [rounds, setRounds] = useState('1')
+      const [message, setMessage] = useState('')
+      const submit = event => { event?.preventDefault?.(); setMessage('策略已记录为本地选择；启动候选与裁判需要真实 Host 模型路由，未自动调用模型。') }
+      return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
+        h('div', { className: 'aac-card-head' }, h('h2', null, '竞技控制台'), h('span', null, policy === 'human' ? '人工决策（默认）' : policy === 'automatic' ? '自动决策（需确认）' : '只排名')),
+        h('form', { className: 'aac-list', onSubmit: submit },
+          h('label', null, '决策模式', h('select', { value: policy, onChange: event => setPolicy(event?.target?.value ?? 'human') }, h('option', { value: 'human' }, '人工决策（推荐）'), h('option', { value: 'automatic' }, '自动决策（需二次确认）'), h('option', { value: 'ranking' }, '只排名，不淘汰'))),
+          h('label', null, '候选数量', h('input', { type: 'number', min: 2, max: 5, value: candidateCount, onChange: event => setCandidateCount(event?.target?.value ?? '3') })),
+          h('label', null, '竞技轮数', h('input', { type: 'number', min: 1, max: 8, value: rounds, onChange: event => setRounds(event?.target?.value ?? '1') })),
+          h('p', { className: 'aac-note' }, run ? `当前场次：${run.runId}；启动新场次需唯一 runId。` : '当前没有完整场次；需要真实候选、judgeRoute 和当前契约后才能启动。'),
+          h('button', { className: 'aac-btn', type: 'submit' }, '保存本次决策策略'),
+          h('button', { className: 'aac-btn', type: 'button', onClick: () => setMessage('候选智能体启动入口已锁定：不会伪造候选，也不会调用不存在的 judgeRoute。') }, '启动候选智能体'),
+          h('p', { className: 'aac-note', role: 'status' }, message || '候选只生成方案文本，不执行候选命令、不修改文件、不部署。')))
+    }
+
     function ArenaCard({ arena }) {
       if (!arena) {
         return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
@@ -698,6 +716,7 @@ window.__ModuleLoader__.load({
         h(ContractCard, { contract: facts.coach?.contract || null, review: facts.review, stageState: facts.coach?.stageState }),
         h(StageReportsCard, { reports: facts.coach?.stageReports }),
         h(RunHistoryCard, { runs: facts.coach?.runs, selected: run?.runId, onSelect: setSelectedRunId }),
+        h(ArenaControlCard, { arena: run?.arena || facts.coach?.arena || null, run }),
         h(ArenaCard, { arena: run?.arena || facts.coach?.arena || null }),
         h(ArenaRunCard, { run }),
         h(DecisionsCard, { decisions: run?.decisions || facts.coach?.decisions, agents: run ? [] : facts.coach?.agents, metrics: run?.metrics || facts.coach?.metrics }),

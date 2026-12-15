@@ -166,6 +166,11 @@ test('the report explains where contract and arena records come from', () => {
   const page = ownText(expand(hooks().Report({ row: rows[SESSION], onBack: () => {} })))
   assert.match(page, /契约/)
   assert.match(page, /竞技记录/)
+  assert.match(page, /竞技控制台/)
+  assert.match(page, /人工决策（推荐）/)
+  assert.match(page, /自动决策（需二次确认）/)
+  assert.match(page, /只排名，不淘汰/)
+  assert.match(page, /启动候选智能体/)
   assert.match(page, /coach_task_contract/, 'the exact tool to run is named')
   // Nothing may claim acceptance happened.
   assert.doesNotMatch(page, /验收通过[:：]|评审通过|已验收/)
