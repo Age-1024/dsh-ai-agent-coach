@@ -222,7 +222,10 @@ window.__ModuleLoader__.load({
         return h('section', { className: 'aac-card', style: { marginTop: '14px' } },
           h('div', { className: 'aac-card-head' }, h('h2', null, '竞技记录'), h('span', null, '尚未运行')),
           h('div', { className: 'aac-list' },
-            h('p', { className: 'aac-note', style: { margin: '2px 8px' } }, '还没有竞技记录。需要至少两个由模型独立产出的候选，并提供裁判模型；没有裁判时不会淘汰，也不会产生胜者。')))
+            h('p', { className: 'aac-note', style: { margin: '2px 8px' } }, '还没有竞技记录。需要至少两个由模型独立产出的候选，并提供裁判模型；没有裁判时不会淘汰，也不会产生胜者。'),
+           h('div', { className: 'aac-step' }, h('span', { className: 'aac-idx' }, '1'), h('div', null, h('span', { className: 'aac-step-name' }, '候选方案'), h('span', { className: 'aac-step-sub' }, '等待至少两个独立模型候选；不会使用占位方案')), h('span', { className: 'aac-tag' }, '等待')),
+           h('div', { className: 'aac-step' }, h('span', { className: 'aac-idx' }, '2'), h('div', null, h('span', { className: 'aac-step-name' }, '裁判模型'), h('span', { className: 'aac-step-sub' }, '需要 judgeRoute；缺失时只读，不淘汰、不产生胜者')), h('span', { className: 'aac-tag' }, '锁定')),
+           h('div', { className: 'aac-step' }, h('span', { className: 'aac-idx' }, '3'), h('div', null, h('span', { className: 'aac-step-name' }, '人工审核'), h('span', { className: 'aac-step-sub' }, '竞技场产生完整候选后，才可按候选版本人工选中、淘汰或恢复')), h('span', { className: 'aac-tag' }, '待场次'))))
       }
       const tone = arena.status === 'decided' ? ' on' : ''
       const line = arena.status === 'decided'

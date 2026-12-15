@@ -214,6 +214,9 @@ test('without a coach record the report says so instead of inventing one', () =>
   const page = ownText(expand(hooks().Report({ row: rows[SESSION], onBack: () => {} })))
   assert.match(page, /尚未生成/, 'no contract is claimed to exist')
   assert.match(page, /尚未运行/, 'no arena run is claimed to exist')
+  assert.match(page, /候选方案/, 'empty arena still explains candidate intake')
+  assert.match(page, /裁判模型/, 'empty arena still explains judge requirement')
+  assert.match(page, /人工审核/, 'empty arena still exposes the human review stage')
   // No winner may be named; the only mention of 胜者 is the explanation that a
   // run without a judge produces none.
   assert.doesNotMatch(page, /胜者「/)
