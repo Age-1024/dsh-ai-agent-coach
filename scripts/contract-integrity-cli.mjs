@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs'
 import { integrityDiagnostic } from '../lib/contract-integrity.js'
 
 const file = process.argv[2]
+if (file === '--protocol') {
+  const { CONTRACT_INTEGRITY_PROTOCOL } = await import('../lib/contract-integrity.js')
+  console.log(JSON.stringify(CONTRACT_INTEGRITY_PROTOCOL, null, 2))
+  process.exit(0)
+}
 if (!file) {
   console.error('Usage: node scripts/contract-integrity-cli.mjs <contract.json>')
   process.exitCode = 2
